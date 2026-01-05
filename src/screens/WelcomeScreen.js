@@ -5,7 +5,7 @@ import { COLORS } from "../theme/colors";
 export default function WelcomeScreen({ navigation }) {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Solo Striker</Text>
+      <Text style={styles.title}>Lone Striker</Text>
       <Text style={styles.subtitle}>
         Personalised training powered by AI
       </Text>
