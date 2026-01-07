@@ -1,38 +1,43 @@
-import React, { useEffect } from "react";
-import { View, Text, StyleSheet, Alert } from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import { COLORS } from "../theme/colors";
 import { supabase } from "../lib/supabase";
 
 export default function SettingsScreen() {
+  const [userEmail, setUserEmail] = useState(null);
 
+  // Fetch current user info on mount
   useEffect(() => {
-    console.log("SETTINGS SCREEN MOUNTED");
-
-    const testSupabase = async () => {
-      console.log("BEFORE SUPABASE CALL");
-      try {
-        const { data, error } = await supabase.auth.getSession();
-
-        console.log("SUPABASE SESSION:", data);
-        console.log("SUPABASE ERROR:", error);
-
-        Alert.alert(
-          "Supabase Test",
-          error ? error.message : "Supabase connected successfully"
-        );
-      } catch (err) {
-        console.log("SUPABASE CALL FAILED:", err);
-        Alert.alert("Supabase Test", "Supabase call failed, check console");
+    const fetchUser = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (data?.user?.email) {
+        setUserEmail(data.user.email);
       }
     };
-
-    testSupabase();
+    fetchUser();
   }, []);
+
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      console.log("LOGOUT ERROR:", error.message);
+      Alert.alert("Error", "Failed to logout. Try again.");
+      return;
+    }
+    console.log("USER LOGGED OUT");
+    // ❌ No manual navigation needed
+    // App.js conditional rendering will show Welcome automatically
+  };
 
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Settings</Text>
-      <Text style={styles.subtitle}>Testing Supabase connection…</Text>
+
+      {userEmail && <Text style={styles.info}>Logged in as: {userEmail}</Text>}
+
+      <TouchableOpacity style={styles.button} onPress={handleLogout}>
+        <Text style={styles.buttonText}>Logout</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -41,17 +46,35 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
-    padding: 20
+    padding: 20,
+    justifyContent: "center",
   },
   title: {
     color: COLORS.text,
-    fontSize: 24
+    fontSize: 24,
+    marginBottom: 20,
+    textAlign: "center",
   },
-  subtitle: {
+  info: {
     color: COLORS.text,
-    marginTop: 10
-  }
+    fontSize: 16,
+    textAlign: "center",
+    marginBottom: 30,
+  },
+  button: {
+    backgroundColor: "#EF4444", // red for logout
+    padding: 15,
+    borderRadius: 8,
+    marginTop: 10,
+  },
+  buttonText: {
+    color: "#fff",
+    textAlign: "center",
+    fontWeight: "bold",
+  },
 });
+
+
 
 
 

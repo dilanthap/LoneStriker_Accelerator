@@ -28,6 +28,8 @@ export default function SignupScreen({ navigation }) {
     }
 
     console.log("SIGNUP SUCCESS:", data);
+    navigation.replace("CheckEmail");
+
   };
 
   return (
