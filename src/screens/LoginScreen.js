@@ -17,7 +17,7 @@ export default function LoginScreen({ navigation }) {
   const handleLogin = async () => {
     console.log("LOGIN BUTTON PRESSED");
 
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
@@ -28,7 +28,6 @@ export default function LoginScreen({ navigation }) {
     }
 
     console.log("LOGIN SUCCESS");
-    navigation.replace("MainApp");
   };
 
   return (

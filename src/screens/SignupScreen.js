@@ -15,22 +15,25 @@ export default function SignupScreen({ navigation }) {
   const [password, setPassword] = useState("");
 
   const handleSignup = async () => {
-    console.log("SIGNUP BUTTON PRESSED");
+  console.log("SIGNUP BUTTON PRESSED");
 
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-    });
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+  });
 
-    if (error) {
-      console.log("SIGNUP ERROR:", error.message);
-      return;
-    }
+  if (error) {
+    console.log("SIGNUP ERROR:", error.message);
+    return;
+  }
 
-    console.log("SIGNUP SUCCESS:", data);
-    navigation.replace("CheckEmail");
+  if (!data.session) {
+    alert("Check your email to confirm your account.");
+  }
 
-  };
+  console.log("SIGNUP SUCCESS");
+};
+
 
   return (
     <View style={styles.container}>
