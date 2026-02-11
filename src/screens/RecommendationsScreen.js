@@ -1,75 +1,124 @@
-import React from "react";
-import { View, Text, StyleSheet, ScrollView, FlatList } from "react-native";
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  FlatList,
+  ActivityIndicator,
+  TouchableOpacity,
+} from "react-native";
 import { COLORS } from "../theme/colors";
-
-// Example static data
-const skills = [
-  { name: "Shooting", status: "Solid", trend: "→" },
-  { name: "Dribbling", status: "Limiting", trend: "↓" },
-  { name: "Passing", status: "Strong", trend: "↑" },
-];
-
-const insights = [
-  "Your shooting accuracy drops 18% after dribbling — next plan emphasizes finishing after ball control.",
-  "Passing accuracy is stable — maintenance drills only.",
-  "Dribbling is your biggest limiter — it becomes the primary focus this week."
-];
-
-const nextSession = [
-  { type: "Primary Drill", name: "Dribbling under pressure → finish", time: "20 min" },
-  { type: "Support Drill", name: "First-touch shooting", time: "15 min" },
-  { type: "Maintenance Drill", name: "Passing accuracy keep-sharp drill", time: "10 min" },
-];
+import { getRecommendation } from "../lib/api";
 
 export default function RecommendationsScreen() {
+  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState(null);
+
+  const handleGenerate = async () => {
+    setLoading(true);
+
+    try {
+      // Replace later with real player data from Supabase
+      const playerData = {
+        finishing: 75,
+        pace: 80,
+        positioning: 70,
+        stamina: 65,
+      };
+
+      const response = await getRecommendation(playerData);
+      setData(response);
+    } catch (error) {
+      console.log("Backend error:", error);
+    }
+
+    setLoading(false);
+  };
+
   return (
     <ScrollView style={styles.container}>
-      {/* Header */}
-      <Text style={styles.title}>🎯 This Week's Focus: Dribbling</Text>
-      <Text style={styles.subText}>
-        Improving this unlocks your shooting consistency.
-      </Text>
-
-      {/* Skill Snapshot */}
-      <Text style={styles.sectionTitle}>Skill Snapshot</Text>
-      <FlatList
-        horizontal
-        data={skills}
-        keyExtractor={(item) => item.name}
-        showsHorizontalScrollIndicator={false}
-        renderItem={({ item }) => (
-          <View style={styles.skillCard}>
-            <Text style={styles.skillName}>{item.name}</Text>
-            <Text style={styles.skillStatus}>{item.status}</Text>
-            <Text style={styles.skillTrend}>{item.trend}</Text>
-          </View>
-        )}
-      />
-
-      {/* Insights */}
-      <Text style={styles.sectionTitle}>Insights</Text>
-      {insights.map((insight, index) => (
-        <View key={index} style={styles.insightCard}>
-          <Text style={styles.insightText}>{insight}</Text>
-        </View>
-      ))}
-
-      {/* Next Session Plan */}
-      <Text style={styles.sectionTitle}>Next Session Plan</Text>
-      {nextSession.map((drill, index) => (
-        <View key={index} style={styles.drillCard}>
-          <Text style={styles.drillType}>{drill.type}</Text>
-          <Text style={styles.drillName}>{drill.name}</Text>
-          <Text style={styles.drillTime}>{drill.time}</Text>
-        </View>
-      ))}
-
-      {/* Confidence Reinforcement */}
-      <View style={styles.confidenceCard}>
-        <Text style={styles.confidenceText}>
-          💪 What’s working: Your passing accuracy is stable across all sessions — no extra focus needed.
+      {/* Generate Button */}
+      <TouchableOpacity style={styles.generateButton} onPress={handleGenerate}>
+        <Text style={styles.generateButtonText}>
+          Generate This Week’s Plan
         </Text>
-      </View>
+      </TouchableOpacity>
+
+      {loading && (
+        <ActivityIndicator
+          size="large"
+          color={COLORS.primary}
+          style={{ marginTop: 20 }}
+        />
+      )}
+
+      {!loading && data && (
+        <>
+          {/* Header */}
+          <Text style={styles.title}>
+            🎯 This Week's Focus: {data.focus || "Loading..."}
+          </Text>
+          <Text style={styles.subText}>
+            {data.subtext || "Personalized based on your latest stats."}
+          </Text>
+
+          {/* Skill Snapshot */}
+          {data.skills && (
+            <>
+              <Text style={styles.sectionTitle}>Skill Snapshot</Text>
+              <FlatList
+                horizontal
+                data={data.skills}
+                keyExtractor={(item) => item.name}
+                showsHorizontalScrollIndicator={false}
+                renderItem={({ item }) => (
+                  <View style={styles.skillCard}>
+                    <Text style={styles.skillName}>{item.name}</Text>
+                    <Text style={styles.skillStatus}>{item.status}</Text>
+                    <Text style={styles.skillTrend}>{item.trend}</Text>
+                  </View>
+                )}
+              />
+            </>
+          )}
+
+          {/* Insights */}
+          {data.insights && (
+            <>
+              <Text style={styles.sectionTitle}>Insights</Text>
+              {data.insights.map((insight, index) => (
+                <View key={index} style={styles.insightCard}>
+                  <Text style={styles.insightText}>{insight}</Text>
+                </View>
+              ))}
+            </>
+          )}
+
+          {/* Next Session Plan */}
+          {data.nextSession && (
+            <>
+              <Text style={styles.sectionTitle}>Next Session Plan</Text>
+              {data.nextSession.map((drill, index) => (
+                <View key={index} style={styles.drillCard}>
+                  <Text style={styles.drillType}>{drill.type}</Text>
+                  <Text style={styles.drillName}>{drill.name}</Text>
+                  <Text style={styles.drillTime}>{drill.time}</Text>
+                </View>
+              ))}
+            </>
+          )}
+
+          {/* Confidence Reinforcement */}
+          {data.confidence && (
+            <View style={styles.confidenceCard}>
+              <Text style={styles.confidenceText}>
+                💪 {data.confidence}
+              </Text>
+            </View>
+          )}
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -79,6 +128,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
     padding: 20,
+  },
+  generateButton: {
+    backgroundColor: COLORS.primary,
+    padding: 15,
+    borderRadius: 12,
+    alignItems: "center",
+    marginBottom: 15,
+  },
+  generateButtonText: {
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: 16,
   },
   title: {
     fontSize: 24,
