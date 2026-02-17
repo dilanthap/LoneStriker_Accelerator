@@ -39,3 +39,23 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Python
+venv/
+.venv/
+env/
+bin/
+lib/
+Scripts/
+pyvenv.cfg
+
+# Build artifacts (where those .exe files live)
+dist/
+build/
+*.spec
+
+# Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+

@@ -3,8 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 import joblib
 import pandas as pd
 
-from models import PlayerInput
-from recommendation import generate_daily_training_plan
+from app.models import PlayerInput
+from app.recommendation import generate_daily_training_plan
 
 app = FastAPI()
 
