@@ -1,4 +1,6 @@
-from drills import DRILLS
+# ensure package imports work regardless of working directory; the
+# same path logic in main.py guarantees that "app" can be imported.
+from app.drills import DRILLS
 from collections import defaultdict
 import random
 

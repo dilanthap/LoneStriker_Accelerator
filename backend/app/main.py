@@ -1,8 +1,19 @@
+import os
+import sys
+
+# make sure the `app` package is importable no matter where uvicorn is started
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import joblib
 import pandas as pd
 
+# use absolute imports so that the module can be referenced either as
+# `app.main` (when running from the backend directory) or
+# `backend.app.main` (when running from the workspace root).
 from app.models import PlayerInput
 from app.recommendation import generate_daily_training_plan
 
@@ -17,9 +28,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Load trained ML assets
-knn_model = joblib.load("../ml/striker_knn_model.pkl")
-scaler = joblib.load("../ml/skill_scaler.pkl")
+# Load trained ML assets using absolute paths so they are located
+# correctly regardless of current working directory.
+# the trained files live in the "knn_Model" directory alongside this
+# repository's root.
+MODEL_DIR = os.path.join(BASE_DIR, "knn_Model")
+knn_model = joblib.load(os.path.join(MODEL_DIR, "striker_knn_model.pkl"))
+scaler = joblib.load(os.path.join(MODEL_DIR, "skill_scaler.pkl"))
 
 SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina"]
 
