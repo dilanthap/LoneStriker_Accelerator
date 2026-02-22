@@ -41,9 +41,12 @@ SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina"]
 
 @app.post("/recommend")
 def recommend_training_plan(player: PlayerInput):
-    # Convert Pydantic model to DataFrame
+    # Convert Pydantic model to dict (ratings are 0-10)
     user_skills = player.dict()
-    user_df = pd.DataFrame([user_skills])
+
+    # Convert 0-10 user ratings to 0-100 percentages to match training data
+    user_skills_pct = {k: v * 10 for k, v in user_skills.items()}
+    user_df = pd.DataFrame([user_skills_pct])[SKILLS]
 
     # Scale input
     user_scaled = scaler.transform(user_df)
@@ -51,16 +54,13 @@ def recommend_training_plan(player: PlayerInput):
     # Predict weakness
     predicted_weakness = knn_model.predict(user_scaled)[0]
 
-    # Generate daily training plan (existing logic)
-    training_plan = generate_daily_training_plan(
-        predicted_weakness,
-        user_skills
-    )
+    # Generate daily training plan
+    training_plan = generate_daily_training_plan(predicted_weakness, user_skills)
 
-    # Build skill snapshot for frontend
+    # Build skill snapshot for frontend (use percentage values)
     skills_snapshot = []
     for skill in SKILLS:
-        value = user_skills.get(skill, 0)
+        value = user_skills_pct.get(skill, 0)
 
         if value >= 75:
             status = "Strong"
@@ -75,7 +75,7 @@ def recommend_training_plan(player: PlayerInput):
         skills_snapshot.append({
             "name": skill.capitalize(),
             "status": status,
-            "trend": trend
+            "trend": trend,
         })
 
     # Build frontend-friendly response
@@ -85,8 +85,8 @@ def recommend_training_plan(player: PlayerInput):
         "skills": skills_snapshot,
         "insights": [
             f"Your lowest performing area is {predicted_weakness}.",
-            "Stronger complementary skills will accelerate development."
+            "Stronger complementary skills will accelerate development.",
         ],
         "nextSession": training_plan,
-        "confidence": "Your stronger attributes are stable — no regression detected."
+        "confidence": "Your stronger attributes are stable — no regression detected.",
     }
