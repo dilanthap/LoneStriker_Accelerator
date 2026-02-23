@@ -1,80 +1,140 @@
-import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+} from "react-native";
 import { COLORS } from "../theme/colors";
 
+import { useSkills } from "../context/SkillContext";
+import { fetchTrainingPlan } from "../lib/api";
+
 export default function DashboardScreen({ navigation }) {
-  return (
-    <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        
-        {/* Header */}
-        <Text style={styles.headerTitle}>Today’s Training</Text>
-        <Text style={styles.subHeader}>Session 12</Text>
+  const { skills } = useSkills();
+  const [plan, setPlan] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-        {/* Primary Focus Card */}
-        <View style={styles.focusCard}>
-          <Text style={styles.focusLabel}>PRIMARY FOCUS</Text>
-          <Text style={styles.focusTitle}>Shooting</Text>
-          <Text style={styles.focusSub}>Weak Foot Finishing</Text>
-          <Text style={styles.focusReason}>
-            Your accuracy drops after dribbling under pressure.
-          </Text>
-        </View>
+  const handleGenerate = async () => {
+    setLoading(true);
+    setError(null);
+    console.log("sending skills to backend", skills);
+    try {
+      // skills object is guaranteed to have numeric values
+      const data = await fetchTrainingPlan(skills);
+      console.log("received plan", data);
+      setPlan(data);
+    } catch (e) {
+      console.log("generate plan error", e);
+      setError(e.message || String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
 
-        {/* Today’s Drills */}
-        <Text style={styles.sectionTitle}>Today’s Drills</Text>
+  // compute drills list depending on whether a plan exists
+  const drills = plan
+    ? Object.values(plan.nextSession || {}).flat()
+    : [
+        "Weak Foot Wall Finishing",
+        "Cone Slalom + Shot",
+        "Passing Against Wall",
+      ];
 
-        <View style={styles.drillCard}>
-          <Text style={styles.drillTitle}>Weak Foot Wall Finishing</Text>
-          <Text style={styles.drillMeta}>Shooting • 12 mins</Text>
-        </View>
+  const focusName = plan ? plan.focus : "Shooting";
+  const focusSub = plan ? plan.subtext : "Weak Foot Finishing";
 
-        <View style={styles.drillCard}>
-          <Text style={styles.drillTitle}>Cone Slalom + Shot</Text>
-          <Text style={styles.drillMeta}>Dribbling → Shooting • 10 mins</Text>
-        </View>
+return (
+  <View style={styles.container}>
+    <ScrollView showsVerticalScrollIndicator={false}>
 
-        <View style={styles.drillCard}>
-          <Text style={styles.drillTitle}>Passing Against Wall</Text>
-          <Text style={styles.drillMeta}>Passing • 8 mins</Text>
-        </View>
-
-        {/* Skill Status */}
-        <Text style={styles.sectionTitle}>Skill Status</Text>
-
-        <View style={styles.skillRow}>
-          <Text style={styles.skillText}>Shooting</Text>
-          <Text style={styles.skillValue}>Weak</Text>
-        </View>
-
-        <View style={styles.skillRow}>
-          <Text style={styles.skillText}>Dribbling</Text>
-          <Text style={styles.skillValue}>Improving</Text>
-        </View>
-
-        <View style={styles.skillRow}>
-          <Text style={styles.skillText}>Passing</Text>
-          <Text style={styles.skillValue}>Stable</Text>
-        </View>
-
-        {/* AI Insight */}
-        <View style={styles.aiInsight}>
-          <Text style={styles.aiText}>
-            Your dribbling consistency has improved — shooting is now your main limiter.
-          </Text>
-        </View>
-
-      </ScrollView>
-
-      {/* Start Training CTA */}
+      {/* Generate Button */}
       <TouchableOpacity
-        style={styles.startButton}
-        onPress={() => navigation.navigate("LogTraining")}
+        style={styles.generateButton}
+        onPress={handleGenerate}
+        disabled={loading}
       >
-        <Text style={styles.startButtonText}>Start Training</Text>
+        <Text style={styles.generateButtonText}>
+          Generate Training Plan
+        </Text>
       </TouchableOpacity>
-    </View>
-  );
+
+      {loading && (
+        <ActivityIndicator
+          size="large"
+          color={COLORS.primary}
+          style={{ marginTop: 20 }}
+        />
+      )}
+
+      {error && (
+        <Text style={{ color: "red", margin: 10 }}>
+          Error: {error}
+        </Text>
+      )}
+
+      {/* Header */}
+      <Text style={styles.headerTitle}>Today’s Training</Text>
+      <Text style={styles.subHeader}>Session 12</Text>
+
+      {/* Primary Focus Card */}
+      <View style={styles.focusCard}>
+        <Text style={styles.focusLabel}>PRIMARY FOCUS</Text>
+        <Text style={styles.focusTitle}>{focusName}</Text>
+        <Text style={styles.focusSub}>{focusSub}</Text>
+        <Text style={styles.focusReason}>
+          {plan?.insights?.[0] || "Improve this area to unlock performance."}
+        </Text>
+      </View>
+
+      {/* Today’s Drills */}
+      <Text style={styles.sectionTitle}>Today’s Drills</Text>
+      {drills.map((d, idx) => (
+        <View key={idx} style={styles.drillCard}>
+          <Text style={styles.drillTitle}>{d}</Text>
+        </View>
+      ))}
+
+      {/* Skill Status */}
+      <Text style={styles.sectionTitle}>Skill Status</Text>
+
+      <View style={styles.skillRow}>
+        <Text style={styles.skillText}>Shooting</Text>
+        <Text style={styles.skillValue}>Weak</Text>
+      </View>
+
+      <View style={styles.skillRow}>
+        <Text style={styles.skillText}>Dribbling</Text>
+        <Text style={styles.skillValue}>Improving</Text>
+      </View>
+
+      <View style={styles.skillRow}>
+        <Text style={styles.skillText}>Passing</Text>
+        <Text style={styles.skillValue}>Stable</Text>
+      </View>
+
+      {/* AI Insight */}
+      <View style={styles.aiInsight}>
+        <Text style={styles.aiText}>
+          {plan?.confidence || "Complete sessions consistently to improve."}
+        </Text>
+      </View>
+
+    </ScrollView>
+
+    {/* Start Training CTA */}
+    <TouchableOpacity
+      style={styles.startButton}
+      onPress={() => navigation.navigate("LogTraining")}
+    >
+      <Text style={styles.startButtonText}>Start Training</Text>
+    </TouchableOpacity>
+
+  </View>
+);
 }
 
 
@@ -170,6 +230,18 @@ const styles = StyleSheet.create({
     padding: 14,
     marginTop: 15,
     marginBottom: 100
+  },
+  generateButton: {
+    backgroundColor: COLORS.primary,
+    padding: 15,
+    borderRadius: 12,
+    alignItems: "center",
+    marginBottom: 15,
+  },
+  generateButtonText: {
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: 16,
   },
   aiText: {
     fontSize: 14,

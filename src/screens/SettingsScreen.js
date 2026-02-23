@@ -10,6 +10,9 @@ import {
 import { COLORS } from "../theme/colors";
 import { supabase } from "../lib/supabase";
 
+// skill attribute storage context
+import { useSkills } from "../context/SkillContext";
+
 export default function SettingsScreen() {
   const [userEmail, setUserEmail] = useState(null);
 
@@ -27,6 +30,9 @@ export default function SettingsScreen() {
     playmaking: false,
   });
 
+  // skill attributes come from context which persists them
+  const { skills, setSkill } = useSkills();
+
   useEffect(() => {
     const fetchUser = async () => {
       const { data } = await supabase.auth.getUser();
@@ -42,6 +48,11 @@ export default function SettingsScreen() {
       ...prev,
       [key]: !prev[key],
     }));
+  };
+
+  // helper used when user adjusts one of the five skill numbers
+  const handleSkillChange = (attr, val) => {
+    setSkill(attr, val);
   };
 
   const handleSaveProfile = () => {
@@ -114,6 +125,35 @@ export default function SettingsScreen() {
       </View>
 
       {/* TRAINING ENVIRONMENT */}
+      {/* SKILL ATTRIBUTES */}
+      <Text style={styles.sectionTitle}>Skill Attributes</Text>
+
+      <NumberCounter
+        label="Shooting"
+        value={skills.shooting}
+        onChange={(v) => handleSkillChange("shooting", v)}
+      />
+      <NumberCounter
+        label="Passing"
+        value={skills.passing}
+        onChange={(v) => handleSkillChange("passing", v)}
+      />
+      <NumberCounter
+        label="Dribbling"
+        value={skills.dribbling}
+        onChange={(v) => handleSkillChange("dribbling", v)}
+      />
+      <NumberCounter
+        label="Pace"
+        value={skills.pace}
+        onChange={(v) => handleSkillChange("pace", v)}
+      />
+      <NumberCounter
+        label="Stamina"
+        value={skills.stamina}
+        onChange={(v) => handleSkillChange("stamina", v)}
+      />
+
       <Text style={styles.sectionTitle}>Training Environment</Text>
 
       <Text style={styles.label}>Environment</Text>
@@ -172,6 +212,29 @@ export default function SettingsScreen() {
 }
 
 /* ---------- REUSABLE COMPONENTS ---------- */
+
+function NumberCounter({ label, value, onChange }) {
+  return (
+    <View style={styles.counterRow}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.counterControls}>
+        <TouchableOpacity
+          style={styles.counterBtn}
+          onPress={() => onChange(Math.max(1, value - 1))}
+        >
+          <Text style={styles.counterText}>–</Text>
+        </TouchableOpacity>
+        <Text style={styles.counterValue}>{value}</Text>
+        <TouchableOpacity
+          style={styles.counterBtn}
+          onPress={() => onChange(Math.min(10, value + 1))}
+        >
+          <Text style={styles.counterText}>+</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
 
 function OptionButton({ label, selected, onPress }) {
   return (
@@ -276,6 +339,34 @@ const styles = StyleSheet.create({
   checkboxLabel: {
     color: COLORS.text,
   },
+
+  /* counters used for skill attribute inputs */
+  counterRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 15,
+  },
+  counterControls: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  counterBtn: {
+    backgroundColor: COLORS.card,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  counterText: {
+    fontSize: 20,
+    color: COLORS.primary,
+  },
+  counterValue: {
+    marginHorizontal: 12,
+    fontSize: 18,
+    color: COLORS.text,
+  },
+
   saveButton: {
     backgroundColor: COLORS.primary,
     padding: 14,

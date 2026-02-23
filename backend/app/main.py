@@ -14,8 +14,9 @@ import pandas as pd
 # use absolute imports so that the module can be referenced either as
 # `app.main` (when running from the backend directory) or
 # `backend.app.main` (when running from the workspace root).
-from app.models import PlayerInput
+from app.models import PlayerInput, LogSessionRequest, LogSessionResponse
 from app.recommendation import generate_daily_training_plan
+from app.training import update_attributes, record_session
 
 app = FastAPI()
 
@@ -89,4 +90,25 @@ def recommend_training_plan(player: PlayerInput):
         ],
         "nextSession": training_plan,
         "confidence": "Your stronger attributes are stable — no regression detected.",
+    }
+
+
+@app.post("/log-session", response_model=LogSessionResponse)
+def log_session(session: LogSessionRequest):
+    # store user history / drill results
+    user_id = session.user_id or "anonymous"
+    record_session(user_id, session.user_skills.model_dump(), session.drill_results)
+
+    updated, changes, insights = update_attributes(
+        session.user_skills.model_dump(),
+        session.drill_results,
+        user_id=user_id,
+    )
+
+    insight_text = " ".join(insights) if insights else "no meaningful change."
+
+    return {
+        "updated_attributes": updated,
+        "attribute_changes": changes,
+        "insight": insight_text,
     }

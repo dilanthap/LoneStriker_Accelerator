@@ -11,3 +11,23 @@ class RecommendationResponse(BaseModel):
     predicted_weakness: str
     difficulty: str
     drills: list[str]
+
+
+# --- logging/training models -------------------------------------------------
+class DrillResult(BaseModel):
+    skill: str
+    metric: str
+    actual: float
+    target: float
+
+
+class LogSessionRequest(BaseModel):
+    user_id: str | None = None
+    user_skills: PlayerInput
+    drill_results: list[DrillResult]
+
+
+class LogSessionResponse(BaseModel):
+    updated_attributes: dict[str, float]
+    attribute_changes: dict[str, float]
+    insight: str
