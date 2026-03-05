@@ -12,6 +12,7 @@ import WelcomeScreen from "./src/screens/WelcomeScreen";
 import LoginScreen from "./src/screens/LoginScreen";
 import SignupScreen from "./src/screens/SignupScreen";
 import BottomTabs from "./src/navigation/BottomTabs";
+import LogTrainingScreen from "./src/screens/LogTrainingScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -46,7 +47,10 @@ export default function App() {
       <SkillProvider>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           {session ? (
-            <Stack.Screen name="MainApp" component={BottomTabs} />
+            <>
+              <Stack.Screen name="MainApp" component={BottomTabs} />
+              <Stack.Screen name="LogTraining" component={LogTrainingScreen} />
+            </>
           ) : (
             <>
               <Stack.Screen name="Welcome" component={WelcomeScreen} />

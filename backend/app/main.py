@@ -16,7 +16,7 @@ import pandas as pd
 # `backend.app.main` (when running from the workspace root).
 from app.models import PlayerInput, LogSessionRequest, LogSessionResponse
 from app.recommendation import generate_daily_training_plan
-from app.training import update_attributes, record_session
+from app.training import update_attributes, record_session, TRAINING_LOGS
 
 app = FastAPI()
 
@@ -112,3 +112,8 @@ def log_session(session: LogSessionRequest):
         "attribute_changes": changes,
         "insight": insight_text,
     }
+
+
+@app.get("/history")
+def get_history(user_id: str = "anonymous"):
+    return TRAINING_LOGS.get(user_id, [])

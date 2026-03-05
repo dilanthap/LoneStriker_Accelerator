@@ -127,8 +127,14 @@ return (
 
     {/* Start Training CTA */}
     <TouchableOpacity
-      style={styles.startButton}
-      onPress={() => navigation.navigate("LogTraining")}
+      style={[styles.startButton, !plan && styles.startButtonDisabled]}
+      onPress={() => {
+        if (plan) {
+          navigation.navigate("LogTraining", { plan });
+        } else {
+          alert("Please generate a training plan first.");
+        }
+      }}
     >
       <Text style={styles.startButtonText}>Start Training</Text>
     </TouchableOpacity>
@@ -257,6 +263,9 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 14,
     alignItems: "center"
+  },
+  startButtonDisabled: {
+    backgroundColor: COLORS.muted,
   },
   startButtonText: {
     color: "#FFFFFF",

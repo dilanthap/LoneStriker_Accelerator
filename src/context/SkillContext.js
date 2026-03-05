@@ -24,7 +24,7 @@ function normalize(obj) {
   const out = { ...defaultSkills };
   Object.keys(out).forEach((k) => {
     if (typeof obj[k] === "number") {
-      out[k] = clamp(obj[k]);
+      out[k] = Math.round(clamp(obj[k]));
     }
   });
   return out;
@@ -57,7 +57,7 @@ export const SkillProvider = ({ children }) => {
 
   const setSkill = (key, value) => {
     setSkills((prev) => {
-      const v = clamp(value);
+      const v = Math.round(clamp(value));
       if (prev[key] === v) return prev;
       return { ...prev, [key]: v };
     });

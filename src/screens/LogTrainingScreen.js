@@ -4,197 +4,275 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  Switch
+  TextInput,
+  Alert,
+  ActivityIndicator,
 } from "react-native";
 import { COLORS } from "../theme/colors";
+import { useSkills } from "../context/SkillContext";
+import { API_BASE } from "../lib/api";
 
-export default function LogTrainingScreen({ navigation }) {
-  // Mock drill (later this comes from Dashboard)
-  const drill = {
-    name: "Weak Foot Wall Finishing",
-    type: "shooting" // shooting | dribbling | passing
-  };
+export default function LogTrainingScreen({ navigation, route }) {
+  const { plan } = route.params || {};
+  const { skills, setSkills } = useSkills();
 
-  // Shooting state
-  const [attempts, setAttempts] = useState(0);
-  const [onTarget, setOnTarget] = useState(0);
-  const [weakFoot, setWeakFoot] = useState(false);
-  const [shotType, setShotType] = useState("Placement");
-
-  const Counter = ({ label, value, setValue }) => (
-    <View style={styles.counterRow}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.counterControls}>
+  if (!plan) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.errorText}>No training plan available. Please generate a plan first.</Text>
         <TouchableOpacity
-          style={styles.counterBtn}
-          onPress={() => setValue(Math.max(0, value - 1))}
+          style={styles.button}
+          onPress={() => navigation.goBack()}
         >
-          <Text style={styles.counterText}>–</Text>
-        </TouchableOpacity>
-        <Text style={styles.counterValue}>{value}</Text>
-        <TouchableOpacity
-          style={styles.counterBtn}
-          onPress={() => setValue(value + 1)}
-        >
-          <Text style={styles.counterText}>+</Text>
+          <Text style={styles.buttonText}>Go Back</Text>
         </TouchableOpacity>
       </View>
+    );
+  }
+
+  // Flatten drills from plan.nextSession, keeping skill
+  const drills = [];
+  Object.keys(plan.nextSession || {}).forEach(skill => {
+    plan.nextSession[skill].forEach(name => {
+      drills.push({ name, skill });
+    });
+  });
+
+  if (drills.length === 0) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.errorText}>No drills in the plan.</Text>
+        <TouchableOpacity
+          style={styles.button}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={styles.buttonText}>Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [results, setResults] = useState(drills.map(() => ({
+    shotsTaken: "",
+    shotsOnTarget: "",
+    passesAttempted: "",
+    passesCompleted: "",
+    timeSeconds: "",
+  })));
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const currentDrill = drills[currentIndex];
+  const currentResult = results[currentIndex];
+
+  const updateResult = (key, value) => {
+    const newResults = [...results];
+    newResults[currentIndex][key] = value;
+    setResults(newResults);
+  };
+
+  const handleNext = () => {
+    if (currentIndex < drills.length - 1) {
+      setCurrentIndex(currentIndex + 1);
+    } else {
+      // Finish session
+      handleFinish();
+    }
+  };
+
+  const handleFinish = async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const drill_results = [];
+      drills.forEach((drill, index) => {
+        const result = results[index];
+        const skill = drill.skill;
+
+        if (result.shotsTaken && result.shotsOnTarget) {
+          drill_results.push({
+            skill,
+            metric: "accuracy",
+            actual: parseInt(result.shotsOnTarget) || 0,
+            target: parseInt(result.shotsTaken) || 1,
+          });
+        }
+        if (result.passesAttempted && result.passesCompleted) {
+          drill_results.push({
+            skill,
+            metric: "accuracy",
+            actual: parseInt(result.passesCompleted) || 0,
+            target: parseInt(result.passesAttempted) || 1,
+          });
+        }
+        if (result.timeSeconds) {
+          drill_results.push({
+            skill,
+            metric: "time",
+            actual: parseInt(result.timeSeconds) || 0,
+            target: 60, // Assume 60 seconds target
+          });
+        }
+      });
+
+      const payload = {
+        user_skills: Object.fromEntries(
+          Object.entries(skills).map(([k, v]) => [k, Math.round(v)])
+        ),
+        drill_results,
+      };
+
+      const res = await fetch(`${API_BASE}/log-session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`API error ${res.status}: ${text}`);
+      }
+
+      const data = await res.json();
+      // data.updated_attributes is the updated skills
+      setSkills(data.updated_attributes);
+      Alert.alert("Success", "Training session logged successfully!");
+      navigation.goBack(); // Navigate back to Dashboard
+    } catch (e) {
+      console.log("Log session error", e);
+      setError(e.message || String(e));
+      Alert.alert("Error", "Failed to log session. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const InputField = ({ label, value, onChangeText, placeholder }) => (
+    <View style={styles.inputRow}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        style={styles.input}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        keyboardType="numeric"
+        placeholderTextColor={COLORS.muted}
+      />
     </View>
   );
 
   return (
     <View style={styles.container}>
-      {/* Drill Header */}
-      <Text style={styles.title}>{drill.name}</Text>
-      <Text style={styles.subtitle}>Shooting Drill</Text>
+      <Text style={styles.title}>{currentDrill.name}</Text>
+      <Text style={styles.subtitle}>Drill {currentIndex + 1} of {drills.length}</Text>
 
-      {/* Shooting UI */}
-      {drill.type === "shooting" && (
-        <>
-          <Counter label="Shots Attempted" value={attempts} setValue={setAttempts} />
-          <Counter label="Shots on Target" value={onTarget} setValue={setOnTarget} />
+      <InputField
+        label="Shots Taken"
+        value={currentResult.shotsTaken}
+        onChangeText={(text) => updateResult("shotsTaken", text)}
+        placeholder="Optional"
+      />
+      <InputField
+        label="Shots on Target"
+        value={currentResult.shotsOnTarget}
+        onChangeText={(text) => updateResult("shotsOnTarget", text)}
+        placeholder="Optional"
+      />
+      <InputField
+        label="Passes Attempted"
+        value={currentResult.passesAttempted}
+        onChangeText={(text) => updateResult("passesAttempted", text)}
+        placeholder="Optional"
+      />
+      <InputField
+        label="Passes Completed"
+        value={currentResult.passesCompleted}
+        onChangeText={(text) => updateResult("passesCompleted", text)}
+        placeholder="Optional"
+      />
+      <InputField
+        label="Time (seconds)"
+        value={currentResult.timeSeconds}
+        onChangeText={(text) => updateResult("timeSeconds", text)}
+        placeholder="Optional"
+      />
 
-          {/* Weak Foot */}
-          <View style={styles.toggleRow}>
-            <Text style={styles.label}>Weak Foot Used</Text>
-            <Switch value={weakFoot} onValueChange={setWeakFoot} />
-          </View>
-
-          {/* Shot Type */}
-          <Text style={styles.sectionTitle}>Shot Type</Text>
-          <View style={styles.optionRow}>
-            {["First-Time", "Placement", "Power"].map(type => (
-              <TouchableOpacity
-                key={type}
-                style={[
-                  styles.optionBtn,
-                  shotType === type && styles.optionActive
-                ]}
-                onPress={() => setShotType(type)}
-              >
-                <Text
-                  style={[
-                    styles.optionText,
-                    shotType === type && styles.optionTextActive
-                  ]}
-                >
-                  {type}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </>
+      {error && (
+        <Text style={styles.errorText}>Error: {error}</Text>
       )}
 
-      {/* Save Button */}
       <TouchableOpacity
-        style={styles.saveBtn}
-        onPress={() => navigation.goBack()}
+        style={[styles.button, loading && styles.buttonDisabled]}
+        onPress={handleNext}
+        disabled={loading}
       >
-        <Text style={styles.saveText}>Save & Next Drill</Text>
+        {loading ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <Text style={styles.buttonText}>
+            {currentIndex < drills.length - 1 ? "Next Drill" : "Finish Session"}
+          </Text>
+        )}
       </TouchableOpacity>
     </View>
   );
 }
 
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
-    padding: 20
+    padding: 20,
   },
   title: {
     fontSize: 24,
     fontWeight: "700",
-    color: COLORS.text
+    color: COLORS.text,
+    marginBottom: 10,
   },
   subtitle: {
     fontSize: 14,
     color: COLORS.muted,
-    marginBottom: 20
+    marginBottom: 20,
   },
-
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: COLORS.text,
-    marginTop: 20,
-    marginBottom: 10
+  inputRow: {
+    marginBottom: 15,
   },
-
   label: {
-    fontSize: 15,
-    color: COLORS.text
+    fontSize: 16,
+    color: COLORS.text,
+    marginBottom: 5,
   },
-
-  counterRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 15
-  },
-  counterControls: {
-    flexDirection: "row",
-    alignItems: "center"
-  },
-  counterBtn: {
+  input: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 8,
+    padding: 10,
+    fontSize: 16,
+    color: COLORS.text,
     backgroundColor: COLORS.card,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 8
   },
-  counterText: {
-    fontSize: 20,
-    color: COLORS.primary
+  errorText: {
+    color: "red",
+    marginBottom: 10,
   },
-  counterValue: {
-    marginHorizontal: 12,
-    fontSize: 18,
-    color: COLORS.text
-  },
-
-  toggleRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginVertical: 15
-  },
-
-  optionRow: {
-    flexDirection: "row",
-    justifyContent: "space-between"
-  },
-  optionBtn: {
-    flex: 1,
-    backgroundColor: COLORS.card,
-    padding: 12,
-    borderRadius: 10,
-    marginHorizontal: 4,
-    alignItems: "center"
-  },
-  optionActive: {
-    backgroundColor: COLORS.primary
-  },
-  optionText: {
-    color: COLORS.text
-  },
-  optionTextActive: {
-    color: "#FFFFFF",
-    fontWeight: "600"
-  },
-
-  saveBtn: {
-    marginTop: "auto",
+  button: {
     backgroundColor: COLORS.primary,
     padding: 16,
     borderRadius: 14,
-    alignItems: "center"
+    alignItems: "center",
+    marginTop: "auto",
   },
-  saveText: {
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  buttonText: {
     color: "#FFFFFF",
     fontSize: 18,
-    fontWeight: "700"
-  }
+    fontWeight: "700",
+  },
 });
 

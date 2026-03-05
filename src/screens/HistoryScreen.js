@@ -1,19 +1,55 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity
+  TouchableOpacity,
+  ActivityIndicator,
+  RefreshControl
 } from "react-native";
 import { COLORS } from "../theme/colors";
+import { API_BASE } from "../lib/api";
 
 export default function HistoryScreen() {
   const [selectedSkill, setSelectedSkill] = useState("Shooting");
   const [timeRange, setTimeRange] = useState("Week");
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchHistory = () => {
+    fetch(`${API_BASE}/history`)
+      .then(res => res.json())
+      .then(data => {
+        setHistory(data);
+        setLoading(false);
+        setRefreshing(false);
+      })
+      .catch(err => {
+        console.log("Failed to fetch history", err);
+        setLoading(false);
+        setRefreshing(false);
+      });
+  };
+
+  useEffect(() => {
+    fetchHistory();
+  }, []);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchHistory();
+  };
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <ScrollView 
+      style={styles.container} 
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+    >
       {/* Title */}
       <Text style={styles.title}>Training History</Text>
 
@@ -67,23 +103,22 @@ export default function HistoryScreen() {
       {/* Session Timeline */}
       <Text style={styles.sectionTitle}>Past Sessions</Text>
 
-      <SessionCard
-        date="Jan 6"
-        focus="Shooting Focus"
-        stats="Accuracy: 62% • Weak Foot: 41%"
-      />
-
-      <SessionCard
-        date="Jan 4"
-        focus="Dribbling Control"
-        stats="Avg Time: 12.4s • Mistakes: 3"
-      />
-
-      <SessionCard
-        date="Jan 2"
-        focus="Passing Accuracy"
-        stats="Accuracy: 71%"
-      />
+      {loading ? (
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      ) : history.length === 0 ? (
+        <Text style={styles.noDataText}>No training sessions logged yet.</Text>
+      ) : (
+        history.map((session, index) => (
+          <SessionCard
+            key={index}
+            date={new Date(session.timestamp).toLocaleDateString()}
+            focus={`Training Session`}
+            stats={session.drill_results.map(dr => 
+              `${dr.skill} ${dr.metric}: ${dr.actual}/${dr.target}`
+            ).join(' • ')}
+          />
+        ))
+      )}
     </ScrollView>
   );
 }
@@ -260,6 +295,13 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     fontSize: 13,
     marginTop: 4
+  },
+
+  noDataText: {
+    color: COLORS.muted,
+    fontSize: 16,
+    textAlign: "center",
+    marginTop: 20
   }
 });
 

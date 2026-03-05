@@ -3,7 +3,6 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { COLORS } from "../theme/colors";
 
 import DashboardScreen from "../screens/DashboardScreen";
-import LogTrainingScreen from "../screens/LogTrainingScreen";
 import RecommendationsScreen from "../screens/RecommendationsScreen";
 import HistoryScreen from "../screens/HistoryScreen";
 import SettingsScreen from "../screens/SettingsScreen";
@@ -24,7 +23,6 @@ export default function BottomTabs() {
       }}
     >
       <Tab.Screen name="Home" component={DashboardScreen} />
-      <Tab.Screen name="Log" component={LogTrainingScreen} />
       <Tab.Screen name="AI" component={RecommendationsScreen} />
       <Tab.Screen name="History" component={HistoryScreen} />
       <Tab.Screen name="Settings" component={SettingsScreen} />
