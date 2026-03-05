@@ -52,28 +52,101 @@ export default function LogTrainingScreen({ navigation, route }) {
     );
   }
 
+  // Map skill types to their input fields
+  const getFieldsForSkill = (skill) => {
+    const fieldMap = {
+      shooting: ["shotsTaken", "shotsOnTarget"],
+      passing: ["passesAttempted", "passesCompleted"],
+      dribbling: ["timeSeconds"],
+      pace: ["timeSeconds"],
+      stamina: ["timeSeconds"],
+    };
+    return fieldMap[skill] || [];
+  };
+
+  // Initialize results with only relevant fields
+  const initializeResults = () => {
+    return drills.map((drill) => {
+      const fields = getFieldsForSkill(drill.skill);
+      const result = {
+        shotsTaken: "",
+        shotsOnTarget: "",
+        passesAttempted: "",
+        passesCompleted: "",
+        timeSeconds: "",
+      };
+      return result;
+    });
+  };
+
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [results, setResults] = useState(drills.map(() => ({
-    shotsTaken: "",
-    shotsOnTarget: "",
-    passesAttempted: "",
-    passesCompleted: "",
-    timeSeconds: "",
-  })));
+  const [results, setResults] = useState(initializeResults());
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const currentDrill = drills[currentIndex];
   const currentResult = results[currentIndex];
+  const visibleFields = getFieldsForSkill(currentDrill.skill);
 
   const updateResult = (key, value) => {
-    const newResults = [...results];
-    newResults[currentIndex][key] = value;
-    setResults(newResults);
+    // Only allow non-negative integers
+    if (value === "") {
+      const newResults = [...results];
+      newResults[currentIndex][key] = value;
+      setResults(newResults);
+      return;
+    }
+    
+    const numValue = parseInt(value, 10);
+    if (!isNaN(numValue) && numValue >= 0 && Number.isInteger(numValue)) {
+      const newResults = [...results];
+      newResults[currentIndex][key] = value;
+      setResults(newResults);
+    }
+  };
+
+  const validateCurrentDrill = () => {
+    const result = currentResult;
+    const skill = currentDrill.skill;
+
+    // Check if all visible fields are filled
+    for (const field of visibleFields) {
+      if (!result[field] || result[field].trim() === "") {
+        setError(`Please fill in all fields for this drill.`);
+        return false;
+      }
+    }
+
+    // Validate shooting drill: shots on target <= shots taken
+    if (skill === "shooting") {
+      const shotsTaken = parseInt(result.shotsTaken, 10);
+      const shotsOnTarget = parseInt(result.shotsOnTarget, 10);
+      if (shotsOnTarget > shotsTaken) {
+        setError("Shots on target cannot be greater than shots taken.");
+        return false;
+      }
+    }
+
+    // Validate passing drill: passes completed <= passes attempted
+    if (skill === "passing") {
+      const passesAttempted = parseInt(result.passesAttempted, 10);
+      const passesCompleted = parseInt(result.passesCompleted, 10);
+      if (passesCompleted > passesAttempted) {
+        setError("Passes completed cannot be greater than passes attempted.");
+        return false;
+      }
+    }
+
+    setError(null);
+    return true;
   };
 
   const handleNext = () => {
+    if (!validateCurrentDrill()) {
+      return;
+    }
+
     if (currentIndex < drills.length - 1) {
       setCurrentIndex(currentIndex + 1);
     } else {
@@ -169,36 +242,46 @@ export default function LogTrainingScreen({ navigation, route }) {
       <Text style={styles.title}>{currentDrill.name}</Text>
       <Text style={styles.subtitle}>Drill {currentIndex + 1} of {drills.length}</Text>
 
-      <InputField
-        label="Shots Taken"
-        value={currentResult.shotsTaken}
-        onChangeText={(text) => updateResult("shotsTaken", text)}
-        placeholder="Optional"
-      />
-      <InputField
-        label="Shots on Target"
-        value={currentResult.shotsOnTarget}
-        onChangeText={(text) => updateResult("shotsOnTarget", text)}
-        placeholder="Optional"
-      />
-      <InputField
-        label="Passes Attempted"
-        value={currentResult.passesAttempted}
-        onChangeText={(text) => updateResult("passesAttempted", text)}
-        placeholder="Optional"
-      />
-      <InputField
-        label="Passes Completed"
-        value={currentResult.passesCompleted}
-        onChangeText={(text) => updateResult("passesCompleted", text)}
-        placeholder="Optional"
-      />
-      <InputField
-        label="Time (seconds)"
-        value={currentResult.timeSeconds}
-        onChangeText={(text) => updateResult("timeSeconds", text)}
-        placeholder="Optional"
-      />
+      {visibleFields.includes("shotsTaken") && (
+        <InputField
+          label="Shots Taken"
+          value={currentResult.shotsTaken}
+          onChangeText={(text) => updateResult("shotsTaken", text)}
+          placeholder="Optional"
+        />
+      )}
+      {visibleFields.includes("shotsOnTarget") && (
+        <InputField
+          label="Shots on Target"
+          value={currentResult.shotsOnTarget}
+          onChangeText={(text) => updateResult("shotsOnTarget", text)}
+          placeholder="Optional"
+        />
+      )}
+      {visibleFields.includes("passesAttempted") && (
+        <InputField
+          label="Passes Attempted"
+          value={currentResult.passesAttempted}
+          onChangeText={(text) => updateResult("passesAttempted", text)}
+          placeholder="Optional"
+        />
+      )}
+      {visibleFields.includes("passesCompleted") && (
+        <InputField
+          label="Passes Completed"
+          value={currentResult.passesCompleted}
+          onChangeText={(text) => updateResult("passesCompleted", text)}
+          placeholder="Optional"
+        />
+      )}
+      {visibleFields.includes("timeSeconds") && (
+        <InputField
+          label="Time (seconds)"
+          value={currentResult.timeSeconds}
+          onChangeText={(text) => updateResult("timeSeconds", text)}
+          placeholder="Optional"
+        />
+      )}
 
       {error && (
         <Text style={styles.errorText}>Error: {error}</Text>
