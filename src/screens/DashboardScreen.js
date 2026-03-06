@@ -110,17 +110,6 @@ return (
   <View style={styles.container}>
     <ScrollView showsVerticalScrollIndicator={false}>
 
-      {/* Generate Button */}
-      <TouchableOpacity
-        style={styles.generateButton}
-        onPress={handleGenerate}
-        disabled={loading}
-      >
-        <Text style={styles.generateButtonText}>
-          Generate Training Plan
-        </Text>
-      </TouchableOpacity>
-
       {loading && (
         <ActivityIndicator
           size="large"
@@ -157,7 +146,32 @@ return (
           </Text>
         </View>
       )}
+      {/* Button Row - Generate and Start Training */}
+      <View style={styles.buttonRow}>
+        <TouchableOpacity
+          style={styles.generateButtonInline}
+          onPress={handleGenerate}
+          disabled={loading}
+        >
+          <Text style={styles.generateButtonText}>
+            Generate Plan
+          </Text>
+        </TouchableOpacity>
 
+        <TouchableOpacity
+          style={[styles.startButtonInline, !plan && styles.startButtonDisabled]}
+          onPress={() => {
+            if (plan) {
+              navigation.navigate("LogTraining", { plan });
+            } else {
+              alert("Please generate a training plan first.");
+            }
+          }}
+          disabled={!plan}
+        >
+          <Text style={styles.startButtonText}>Start Training</Text>
+        </TouchableOpacity>
+      </View>
       {/* Today’s Drills */}
       <Text style={styles.sectionTitle}>Today’s Drills</Text>
       {drills.map((d, idx) => (
@@ -188,21 +202,6 @@ return (
       </View>
 
     </ScrollView>
-
-    {/* Start Training CTA */}
-    <TouchableOpacity
-      style={[styles.startButton, !plan && styles.startButtonDisabled]}
-      onPress={() => {
-        if (plan) {
-          navigation.navigate("LogTraining", { plan });
-        } else {
-          alert("Please generate a training plan first.");
-        }
-      }}
-    >
-      <Text style={styles.startButtonText}>Start Training</Text>
-    </TouchableOpacity>
-
   </View>
 );
 }
@@ -305,41 +304,45 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 14,
     marginTop: 15,
-    marginBottom: 100
-  },
-  generateButton: {
-    backgroundColor: COLORS.primary,
-    padding: 15,
-    borderRadius: 12,
-    alignItems: "center",
-    marginBottom: 15,
-  },
-  generateButtonText: {
-    color: "#fff",
-    fontWeight: "bold",
-    fontSize: 16,
+    marginBottom: 20
   },
   aiText: {
     fontSize: 14,
     color: COLORS.muted
   },
 
-  startButton: {
-    position: "absolute",
-    bottom: 20,
-    left: 20,
-    right: 20,
+  buttonRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 25
+  },
+  generateButtonInline: {
+    flex: 1,
     backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: "center"
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    marginRight: 8
+  },
+  generateButtonText: {
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: 16,
+  },
+  startButtonInline: {
+    flex: 1,
+    backgroundColor: "#1E1E1E",
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    marginLeft: 8
   },
   startButtonDisabled: {
     backgroundColor: COLORS.muted,
   },
   startButtonText: {
     color: "#FFFFFF",
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "700"
   }
 });
