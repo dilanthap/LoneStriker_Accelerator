@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -64,6 +64,83 @@ export default function LogTrainingScreen({ navigation, route }) {
     return fieldMap[skill] || [];
   };
 
+  // simple timer component for time-based drills
+  const Timer = ({ initial = 0, onChange, onFinish }) => {
+    const [seconds, setSeconds] = useState(initial);
+    const [running, setRunning] = useState(false);
+
+    // Only reset seconds when the initial prop changes by more than just the timer's last update
+    // This prevents the timer from resetting due to feedback loops
+    useEffect(() => {
+      if (initial === 0) {
+        setSeconds(0);
+      }
+    }, [initial]);
+
+    // Timer tick - increment every second
+    useEffect(() => {
+      let interval;
+      if (running) {
+        interval = setInterval(() => {
+          setSeconds((s) => s + 1);
+        }, 1000);
+      }
+      return () => clearInterval(interval);
+    }, [running]);
+
+    const handlePause = () => {
+      setRunning(false);
+      if (onChange) onChange(seconds);
+    };
+
+    const handleReset = () => {
+      setRunning(false);
+      setSeconds(0);
+      if (onChange) onChange(0);
+    };
+
+    const handleFinish = () => {
+      setRunning(false);
+      if (onChange) onChange(seconds);
+      if (onFinish) onFinish();
+    };
+
+    return (
+      <View style={styles.timerContainer}>
+        <Text style={styles.timerText}>{seconds}s</Text>
+        <View style={styles.timerButtons}>
+          {!running ? (
+            <TouchableOpacity
+              onPress={() => setRunning(true)}
+              style={styles.timerButton}
+            >
+              <Text style={styles.timerButtonText}>Start</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={handlePause}
+              style={styles.timerButton}
+            >
+              <Text style={styles.timerButtonText}>Pause</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            onPress={handleReset}
+            style={styles.timerButton}
+          >
+            <Text style={styles.timerButtonText}>Reset</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleFinish}
+            style={styles.timerButton}
+          >
+            <Text style={styles.timerButtonText}>Finish</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  };
+
   // Initialize results with only relevant fields
   const initializeResults = () => {
     return drills.map((drill) => {
@@ -73,7 +150,7 @@ export default function LogTrainingScreen({ navigation, route }) {
         shotsOnTarget: "",
         passesAttempted: "",
         passesCompleted: "",
-        timeSeconds: "",
+        timeSeconds: 0,
       };
       return result;
     });
@@ -90,18 +167,21 @@ export default function LogTrainingScreen({ navigation, route }) {
   const visibleFields = getFieldsForSkill(currentDrill.skill);
 
   const updateResult = (key, value) => {
-    // Only allow non-negative integers
-    if (value === "") {
+    // Only allow non-negative whole numbers
+    if (value === "" || value === null || value === undefined) {
       const newResults = [...results];
+      if (newResults[currentIndex][key] === value) return; // nothing to do
       newResults[currentIndex][key] = value;
       setResults(newResults);
       return;
     }
-    
+
     const numValue = parseInt(value, 10);
     if (!isNaN(numValue) && numValue >= 0 && Number.isInteger(numValue)) {
       const newResults = [...results];
-      newResults[currentIndex][key] = value;
+      const strVal = numValue.toString();
+      if (newResults[currentIndex][key] === strVal) return; // avoid useless setState
+      newResults[currentIndex][key] = strVal;
       setResults(newResults);
     }
   };
@@ -110,9 +190,13 @@ export default function LogTrainingScreen({ navigation, route }) {
     const result = currentResult;
     const skill = currentDrill.skill;
 
-    // Check if all visible fields are filled
+    // Check if all visible fields are filled (allow zero for time drills)
     for (const field of visibleFields) {
-      if (!result[field] || result[field].trim() === "") {
+      if (
+        result[field] === "" ||
+        result[field] === null ||
+        result[field] === undefined
+      ) {
         setError(`Please fill in all fields for this drill.`);
         return false;
       }
@@ -155,6 +239,12 @@ export default function LogTrainingScreen({ navigation, route }) {
     }
   };
 
+  const handleBack = () => {
+    if (currentIndex > 0) {
+      setCurrentIndex(currentIndex - 1);
+    }
+  };
+
   const handleFinish = async () => {
     setLoading(true);
     setError(null);
@@ -181,7 +271,7 @@ export default function LogTrainingScreen({ navigation, route }) {
             target: parseInt(result.passesAttempted) || 1,
           });
         }
-        if (result.timeSeconds) {
+        if (result.timeSeconds !== "" && result.timeSeconds !== null && result.timeSeconds !== undefined) {
           drill_results.push({
             skill,
             metric: "time",
@@ -210,8 +300,12 @@ export default function LogTrainingScreen({ navigation, route }) {
       }
 
       const data = await res.json();
-      // data.updated_attributes is the updated skills
-      setSkills(data.updated_attributes);
+      // data.updated_attributes is the updated skills, round to whole numbers
+      const rounded = {};
+      Object.entries(data.updated_attributes || {}).forEach(([k, v]) => {
+        rounded[k] = Math.round(v);
+      });
+      setSkills(rounded);
       Alert.alert("Success", "Training session logged successfully!");
       navigation.goBack(); // Navigate back to Dashboard
     } catch (e) {
@@ -275,11 +369,10 @@ export default function LogTrainingScreen({ navigation, route }) {
         />
       )}
       {visibleFields.includes("timeSeconds") && (
-        <InputField
-          label="Time (seconds)"
-          value={currentResult.timeSeconds}
-          onChangeText={(text) => updateResult("timeSeconds", text)}
-          placeholder="Optional"
+        <Timer
+          initial={parseInt(currentResult.timeSeconds, 10) || 0}
+          onChange={(val) => updateResult("timeSeconds", val)}
+          onFinish={handleNext}
         />
       )}
 
@@ -287,19 +380,30 @@ export default function LogTrainingScreen({ navigation, route }) {
         <Text style={styles.errorText}>Error: {error}</Text>
       )}
 
-      <TouchableOpacity
-        style={[styles.button, loading && styles.buttonDisabled]}
-        onPress={handleNext}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.buttonText}>
-            {currentIndex < drills.length - 1 ? "Next Drill" : "Finish Session"}
-          </Text>
+      <View style={styles.buttonRow}>
+        {currentIndex > 0 && (
+          <TouchableOpacity
+            style={[styles.button, styles.backButton]}
+            onPress={handleBack}
+          >
+            <Text style={styles.buttonText}>Back</Text>
+          </TouchableOpacity>
         )}
-      </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.button, loading && styles.buttonDisabled]}
+          onPress={handleNext}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.buttonText}>
+              {currentIndex < drills.length - 1 ? "Next Drill" : "Finish Session"}
+            </Text>
+          )}
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -356,6 +460,39 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 18,
     fontWeight: "700",
+  },
+  buttonRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 20,
+  },
+  backButton: {
+    backgroundColor: COLORS.muted,
+    flex: 1,
+    marginRight: 10,
+  },
+  timerContainer: {
+    alignItems: "center",
+    marginVertical: 20,
+  },
+  timerText: {
+    fontSize: 32,
+    fontWeight: "700",
+    color: COLORS.text,
+    marginBottom: 10,
+  },
+  timerButtons: {
+    flexDirection: "row",
+  },
+  timerButton: {
+    backgroundColor: COLORS.primary,
+    padding: 10,
+    borderRadius: 8,
+    marginHorizontal: 5,
+  },
+  timerButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "600",
   },
 });
 

@@ -12,6 +12,49 @@ import { COLORS } from "../theme/colors";
 import { useSkills } from "../context/SkillContext";
 import { fetchTrainingPlan } from "../lib/api";
 
+// default mappings used when there is no plan
+const DEFAULT_FOCUS_SUB = {
+  shooting: "Weak Foot Finishing",
+  passing: "Passing Accuracy",
+  dribbling: "Close Control",
+  pace: "Acceleration",
+  stamina: "Endurance",
+};
+
+const DEFAULT_DRILLS = {
+  shooting: [
+    "Weak Foot Wall Finishing",
+    "Cone Slalom + Shot",
+    "Passing Against Wall",
+  ],
+  passing: [
+    "Passing Against Wall",
+    "One-touch Passing",
+    "Through Ball Practice",
+  ],
+  dribbling: [
+    "Cone Slalom + Shot",
+    "1v1 Dribbling",
+    "Dribble Relay",
+  ],
+  pace: [
+    "Sprint Intervals",
+    "Shuttle Runs",
+    "Acceleration Drills",
+  ],
+  stamina: [
+    "Long Jog",
+    "Interval Training",
+    "High-Energy Drills",
+  ],
+};
+
+function statusText(value) {
+  if (value <= 3) return "Weak";
+  if (value <= 6) return "Improving";
+  return "Strong";
+}
+
 export default function DashboardScreen({ navigation }) {
   const { skills } = useSkills();
   const [plan, setPlan] = useState(null);
@@ -35,17 +78,33 @@ export default function DashboardScreen({ navigation }) {
     }
   };
 
+  // helper that picks weakest skill when no plan available
+  const computeDefault = () => {
+    const entries = Object.entries(skills);
+    let [targetSkill] = entries[0] || ["shooting"];
+    let minVal = skills[targetSkill];
+    entries.forEach(([k, v]) => {
+      if (v < minVal) {
+        targetSkill = k;
+        minVal = v;
+      }
+    });
+    return {
+      name: targetSkill.charAt(0).toUpperCase() + targetSkill.slice(1),
+      sub: DEFAULT_FOCUS_SUB[targetSkill] || "",
+      drills: DEFAULT_DRILLS[targetSkill] || [],
+    };
+  };
+
+  const defaultState = computeDefault();
+
   // compute drills list depending on whether a plan exists
   const drills = plan
     ? Object.values(plan.nextSession || {}).flat()
-    : [
-        "Weak Foot Wall Finishing",
-        "Cone Slalom + Shot",
-        "Passing Against Wall",
-      ];
+    : defaultState.drills;
 
-  const focusName = plan ? plan.focus : "Shooting";
-  const focusSub = plan ? plan.subtext : "Weak Foot Finishing";
+  const focusName = plan ? plan.focus : defaultState.name;
+  const focusSub = plan ? plan.subtext : defaultState.sub;
 
 return (
   <View style={styles.container}>
@@ -81,14 +140,23 @@ return (
       <Text style={styles.subHeader}>Session 12</Text>
 
       {/* Primary Focus Card */}
-      <View style={styles.focusCard}>
-        <Text style={styles.focusLabel}>PRIMARY FOCUS</Text>
-        <Text style={styles.focusTitle}>{focusName}</Text>
-        <Text style={styles.focusSub}>{focusSub}</Text>
-        <Text style={styles.focusReason}>
-          {plan?.insights?.[0] || "Improve this area to unlock performance."}
-        </Text>
-      </View>
+      {!plan ? (
+        <View style={styles.focusCard}>
+          <Text style={styles.focusLabel}>PRIMARY FOCUS</Text>
+          <Text style={styles.focusPrompt}>
+            Generate your training plan to see what we're going to work on next.
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.focusCard}>
+          <Text style={styles.focusLabel}>PRIMARY FOCUS</Text>
+          <Text style={styles.focusTitle}>{focusName}</Text>
+          <Text style={styles.focusSub}>{focusSub}</Text>
+          <Text style={styles.focusReason}>
+            {plan?.insights?.[0] || "Improve this area to unlock performance."}
+          </Text>
+        </View>
+      )}
 
       {/* Today’s Drills */}
       <Text style={styles.sectionTitle}>Today’s Drills</Text>
@@ -101,20 +169,14 @@ return (
       {/* Skill Status */}
       <Text style={styles.sectionTitle}>Skill Status</Text>
 
-      <View style={styles.skillRow}>
-        <Text style={styles.skillText}>Shooting</Text>
-        <Text style={styles.skillValue}>Weak</Text>
-      </View>
-
-      <View style={styles.skillRow}>
-        <Text style={styles.skillText}>Dribbling</Text>
-        <Text style={styles.skillValue}>Improving</Text>
-      </View>
-
-      <View style={styles.skillRow}>
-        <Text style={styles.skillText}>Passing</Text>
-        <Text style={styles.skillValue}>Stable</Text>
-      </View>
+      {Object.entries(skills).map(([skill, val]) => (
+        <View key={skill} style={styles.skillRow}>
+          <Text style={styles.skillText}>
+            {skill.charAt(0).toUpperCase() + skill.slice(1)}
+          </Text>
+          <Text style={styles.skillValue}>{statusText(val)}</Text>
+        </View>
+      ))}
 
       {/* AI Insight */}
       <View style={styles.aiInsight}>
@@ -189,6 +251,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#F1F1F1",
     marginTop: 10
+  },
+  focusPrompt: {
+    fontSize: 16,
+    color: "#F1F1F1",
+    marginTop: 10,
+    fontStyle: "italic"
   },
 
   sectionTitle: {

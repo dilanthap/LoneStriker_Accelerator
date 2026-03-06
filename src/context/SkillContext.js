@@ -31,7 +31,7 @@ function normalize(obj) {
 }
 
 export const SkillProvider = ({ children }) => {
-  const [skills, setSkills] = useState(defaultSkills);
+  const [skills, rawSetSkills] = useState(defaultSkills);
 
   // load on mount
   useEffect(() => {
@@ -56,10 +56,23 @@ export const SkillProvider = ({ children }) => {
   }, [skills]);
 
   const setSkill = (key, value) => {
-    setSkills((prev) => {
+    rawSetSkills((prev) => {
       const v = Math.round(clamp(value));
       if (prev[key] === v) return prev;
       return { ...prev, [key]: v };
+    });
+  };
+
+  // exported setter that normalizes its argument to whole numbers
+  const setSkills = (obj) => {
+    rawSetSkills((prev) => {
+      if (!obj || typeof obj !== "object") return prev;
+      const normalized = normalize(obj);
+      // shallow compare
+      const changed = Object.keys(normalized).some(
+        (k) => normalized[k] !== prev[k]
+      );
+      return changed ? normalized : prev;
     });
   };
 
