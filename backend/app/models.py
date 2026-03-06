@@ -19,6 +19,8 @@ class DrillResult(BaseModel):
     metric: str
     actual: float
     target: float
+    # human-readable drill name (e.g. "5‑shot challenge")
+    drill_name: str | None = None
 
 
 class LogSessionRequest(BaseModel):

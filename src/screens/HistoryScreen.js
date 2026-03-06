@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { COLORS } from "../theme/colors";
 import { API_BASE } from "../lib/api";
+import { supabase } from "../lib/supabase";
 
 export default function HistoryScreen() {
   const [selectedSkill, setSelectedSkill] = useState("Shooting");
@@ -18,23 +19,33 @@ export default function HistoryScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchHistory = () => {
-    fetch(`${API_BASE}/history`)
-      .then(res => res.json())
-      .then(data => {
-        setHistory(data);
-        setLoading(false);
-        setRefreshing(false);
-      })
-      .catch(err => {
-        console.log("Failed to fetch history", err);
-        setLoading(false);
-        setRefreshing(false);
-      });
+  const fetchHistory = async () => {
+    // include user id if authenticated so each player sees their own logs
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const userId = userData?.user?.id;
+      const url = userId
+        ? `${API_BASE}/history?user_id=${encodeURIComponent(userId)}`
+        : `${API_BASE}/history`;
+      const res = await fetch(url);
+      const data = await res.json();
+      setHistory(data);
+    } catch (err) {
+      console.log("Failed to fetch history", err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   };
 
   useEffect(() => {
     fetchHistory();
+
+    // update history whenever the user signs in/out
+    const { data: listener } = supabase.auth.onAuthStateChange(() => {
+      fetchHistory();
+    });
+    return () => listener?.subscription?.unsubscribe();
   }, []);
 
   const onRefresh = () => {
@@ -108,16 +119,37 @@ export default function HistoryScreen() {
       ) : history.length === 0 ? (
         <Text style={styles.noDataText}>No training sessions logged yet.</Text>
       ) : (
-        history.map((session, index) => (
-          <SessionCard
-            key={index}
-            date={new Date(session.timestamp).toLocaleDateString()}
-            focus={`Training Session`}
-            stats={session.drill_results.map(dr => 
-              `${dr.skill} ${dr.metric}: ${dr.actual}/${dr.target}`
-            ).join(' • ')}
-          />
-        ))
+        history.map((session, index) => {
+          const stats = session.drill_results
+            // drop any time entries that clearly shouldn't exist (e.g. shooting drills)
+            .filter((dr) => {
+              if (dr.metric === "time") {
+                return ["dribbling", "pace", "stamina"].includes(dr.skill);
+              }
+              return true;
+            })
+            .map((dr) => {
+              const label = dr.drill_name || dr.skill;
+              if (dr.metric === "accuracy") {
+                return `${label}: ${dr.actual}/${dr.target}`;
+              }
+              if (dr.metric === "time") {
+                return `${label}: ${dr.actual}s`;
+              }
+              // fallback
+              return `${label} ${dr.metric}: ${dr.actual}/${dr.target}`;
+            })
+            .join(" • ");
+
+          return (
+            <SessionCard
+              key={index}
+              date={new Date(session.timestamp).toLocaleDateString()}
+              focus={`Training Session`}
+              stats={stats}
+            />
+          );
+        })
       )}
     </ScrollView>
   );

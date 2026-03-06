@@ -11,6 +11,89 @@ import {
 import { COLORS } from "../theme/colors";
 import { useSkills } from "../context/SkillContext";
 import { API_BASE } from "../lib/api";
+import { supabase } from "../lib/supabase";
+
+// timers are defined at top level so they aren't recreated on every render
+const Timer = ({ initial = 0, onChange, onFinish }) => {
+  const [seconds, setSeconds] = useState(initial);
+  const [running, setRunning] = useState(false);
+  const onChangeRef = React.useRef(onChange);
+
+  // keep ref updated with latest callback
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  // sync local seconds when initial changes (e.g. when resetting a drill)
+  useEffect(() => {
+    setSeconds(initial);
+  }, [initial]);
+
+  // interval management only depends on `running`
+  useEffect(() => {
+    if (!running) return undefined;
+    const id = setInterval(() => {
+      setSeconds((s) => {
+        const ns = s + 1;
+        if (onChangeRef.current) onChangeRef.current(ns);
+        return ns;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [running]);
+
+  const handlePause = () => {
+    setRunning(false);
+    if (onChangeRef.current) onChangeRef.current(seconds);
+  };
+
+  const handleReset = () => {
+    setRunning(false);
+    setSeconds(0);
+    if (onChangeRef.current) onChangeRef.current(0);
+  };
+
+  const handleFinish = () => {
+    setRunning(false);
+    if (onChangeRef.current) onChangeRef.current(seconds);
+    if (onFinish) onFinish();
+  };
+
+  return (
+    <View style={styles.timerContainer}>
+      <Text style={styles.timerText}>{seconds}s</Text>
+      <View style={styles.timerButtons}>
+        {!running ? (
+          <TouchableOpacity
+            onPress={() => setRunning(true)}
+            style={styles.timerButton}
+          >
+            <Text style={styles.timerButtonText}>Start</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            onPress={handlePause}
+            style={styles.timerButton}
+          >
+            <Text style={styles.timerButtonText}>Pause</Text>
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity
+          onPress={handleReset}
+          style={styles.timerButton}
+        >
+          <Text style={styles.timerButtonText}>Reset</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={handleFinish}
+          style={styles.timerButton}
+        >
+          <Text style={styles.timerButtonText}>Finish</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+};
 
 export default function LogTrainingScreen({ navigation, route }) {
   const { plan } = route.params || {};
@@ -64,93 +147,16 @@ export default function LogTrainingScreen({ navigation, route }) {
     return fieldMap[skill] || [];
   };
 
-  // simple timer component for time-based drills
-  const Timer = ({ initial = 0, onChange, onFinish }) => {
-    const [seconds, setSeconds] = useState(initial);
-    const [running, setRunning] = useState(false);
-
-    // Only reset seconds when the initial prop changes by more than just the timer's last update
-    // This prevents the timer from resetting due to feedback loops
-    useEffect(() => {
-      if (initial === 0) {
-        setSeconds(0);
-      }
-    }, [initial]);
-
-    // Timer tick - increment every second
-    useEffect(() => {
-      let interval;
-      if (running) {
-        interval = setInterval(() => {
-          setSeconds((s) => s + 1);
-        }, 1000);
-      }
-      return () => clearInterval(interval);
-    }, [running]);
-
-    const handlePause = () => {
-      setRunning(false);
-      if (onChange) onChange(seconds);
-    };
-
-    const handleReset = () => {
-      setRunning(false);
-      setSeconds(0);
-      if (onChange) onChange(0);
-    };
-
-    const handleFinish = () => {
-      setRunning(false);
-      if (onChange) onChange(seconds);
-      if (onFinish) onFinish();
-    };
-
-    return (
-      <View style={styles.timerContainer}>
-        <Text style={styles.timerText}>{seconds}s</Text>
-        <View style={styles.timerButtons}>
-          {!running ? (
-            <TouchableOpacity
-              onPress={() => setRunning(true)}
-              style={styles.timerButton}
-            >
-              <Text style={styles.timerButtonText}>Start</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              onPress={handlePause}
-              style={styles.timerButton}
-            >
-              <Text style={styles.timerButtonText}>Pause</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            onPress={handleReset}
-            style={styles.timerButton}
-          >
-            <Text style={styles.timerButtonText}>Reset</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handleFinish}
-            style={styles.timerButton}
-          >
-            <Text style={styles.timerButtonText}>Finish</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  };
-
-  // Initialize results with only relevant fields
+  // Initialize results with only relevant fields; timeSeconds starts blank so
+  // we can tell when it truly applies.
   const initializeResults = () => {
     return drills.map((drill) => {
-      const fields = getFieldsForSkill(drill.skill);
       const result = {
         shotsTaken: "",
         shotsOnTarget: "",
         passesAttempted: "",
         passesCompleted: "",
-        timeSeconds: 0,
+        timeSeconds: "", // empty string means "not recorded"
       };
       return result;
     });
@@ -254,6 +260,7 @@ export default function LogTrainingScreen({ navigation, route }) {
       drills.forEach((drill, index) => {
         const result = results[index];
         const skill = drill.skill;
+        const name = drill.name || null;
 
         if (result.shotsTaken && result.shotsOnTarget) {
           drill_results.push({
@@ -261,6 +268,7 @@ export default function LogTrainingScreen({ navigation, route }) {
             metric: "accuracy",
             actual: parseInt(result.shotsOnTarget) || 0,
             target: parseInt(result.shotsTaken) || 1,
+            drill_name: name,
           });
         }
         if (result.passesAttempted && result.passesCompleted) {
@@ -269,19 +277,31 @@ export default function LogTrainingScreen({ navigation, route }) {
             metric: "accuracy",
             actual: parseInt(result.passesCompleted) || 0,
             target: parseInt(result.passesAttempted) || 1,
+            drill_name: name,
           });
         }
-        if (result.timeSeconds !== "" && result.timeSeconds !== null && result.timeSeconds !== undefined) {
-          drill_results.push({
-            skill,
-            metric: "time",
-            actual: parseInt(result.timeSeconds) || 0,
-            target: 60, // Assume 60 seconds target
-          });
-        }
+        // only add a time metric if this drill actually uses the timer
+      const fields = getFieldsForSkill(skill);
+      if (
+        fields.includes("timeSeconds") &&
+        result.timeSeconds !== "" &&
+        result.timeSeconds !== null &&
+        result.timeSeconds !== undefined
+      ) {
+        drill_results.push({
+          skill,
+          metric: "time",
+          actual: parseInt(result.timeSeconds) || 0,
+          target: 60, // Assume 60 seconds target
+          drill_name: name,
+        });
+      }
       });
 
+      // try to include Supabase user id if available; backend defaults to "anonymous"
+      const { data: userData } = await supabase.auth.getUser();
       const payload = {
+        user_id: userData?.user?.id || null,
         user_skills: Object.fromEntries(
           Object.entries(skills).map(([k, v]) => [k, Math.round(v)])
         ),
@@ -370,6 +390,7 @@ export default function LogTrainingScreen({ navigation, route }) {
       )}
       {visibleFields.includes("timeSeconds") && (
         <Timer
+          key={currentIndex}
           initial={parseInt(currentResult.timeSeconds, 10) || 0}
           onChange={(val) => updateResult("timeSeconds", val)}
           onFinish={handleNext}
