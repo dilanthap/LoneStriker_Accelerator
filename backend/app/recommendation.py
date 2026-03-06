@@ -31,13 +31,34 @@ def generate_daily_training_plan(weakness, user_skills):
 
     for skill, score in user_skills.items():
         difficulty = skill_to_difficulty(score)
-        available_drills = DRILLS[skill][difficulty]
+        preferred_drills = DRILLS[skill][difficulty]
 
         if skill == weakness:
-            # Take BOTH drills for the weakness
-            plan[skill].extend(available_drills)
+            num_needed = 2
         else:
-            # Take ONE random drill for non-weakness skills
-            plan[skill].append(random.choice(available_drills))
+            num_needed = 1
+
+        selected_drills = []
+
+        # First, try to select from preferred difficulty
+        if len(preferred_drills) >= num_needed:
+            selected_drills = random.sample(preferred_drills, num_needed)
+        else:
+            selected_drills = preferred_drills[:]
+            remaining_needed = num_needed - len(selected_drills)
+
+            # Fallback to other difficulties
+            other_drills = []
+            for diff in ["easy", "medium", "hard"]:
+                if diff != difficulty:
+                    other_drills.extend(DRILLS[skill][diff])
+
+            if len(other_drills) >= remaining_needed:
+                selected_drills.extend(random.sample(other_drills, remaining_needed))
+            else:
+                selected_drills.extend(other_drills)
+
+        # Extract full drill dicts instead of just names
+        plan[skill] = selected_drills
 
     return dict(plan)

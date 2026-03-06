@@ -162,7 +162,9 @@ return (
       <Text style={styles.sectionTitle}>Today’s Drills</Text>
       {drills.map((d, idx) => (
         <View key={idx} style={styles.drillCard}>
-          <Text style={styles.drillTitle}>{d}</Text>
+          <Text style={styles.drillTitle}>
+            {d.name || d} {d.difficulty ? `(${d.difficulty})` : ''}
+          </Text>
         </View>
       ))}
 

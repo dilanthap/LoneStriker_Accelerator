@@ -1,76 +1,256 @@
 DRILLS = {
     "shooting": {
         "easy": [
-            "Stationary finishing",
-            "Short-range accuracy shots"
+            {
+                "name": "Stationary finishing",
+                "skill": "shooting",
+                "difficulty": "easy",
+                "description": "Practice finishing from a stationary position to build accuracy.",
+                "instructions": "Set up cones or markers as targets. Take shots from 10-15 yards, focusing on technique and placement."
+            },
+            {
+                "name": "Short-range accuracy shots",
+                "skill": "shooting",
+                "difficulty": "easy",
+                "description": "Improve accuracy with close-range shots.",
+                "instructions": "From 5-10 yards, shoot at the goal or target, emphasizing proper foot placement and follow-through."
+            }
         ],
         "medium": [
-            "First-time shots from cutbacks",
-            "Shot placement drill"
+            {
+                "name": "First-time shots from cutbacks",
+                "skill": "shooting",
+                "difficulty": "medium",
+                "description": "Work on quick, first-time shots after receiving a pass.",
+                "instructions": "Have a partner pass to you. Immediately shoot first-time without controlling the ball, aiming for accuracy."
+            },
+            {
+                "name": "Shot placement drill",
+                "skill": "shooting",
+                "difficulty": "medium",
+                "description": "Focus on placing shots in specific areas of the goal.",
+                "instructions": "Divide the goal into zones. Shoot to hit each zone, varying power and angle."
+            }
         ],
         "hard": [
-            "Weak-foot finishing",
-            "Shots under defensive pressure"
+            {
+                "name": "Weak-foot finishing",
+                "skill": "shooting",
+                "difficulty": "hard",
+                "description": "Develop finishing with your weaker foot.",
+                "instructions": "Use only your weaker foot to shoot from various angles and distances, building confidence and technique."
+            },
+            {
+                "name": "Shots under defensive pressure",
+                "skill": "shooting",
+                "difficulty": "hard",
+                "description": "Practice shooting while under pressure from defenders.",
+                "instructions": "Have a defender apply light pressure. Receive the ball and shoot quickly before being closed down."
+            }
         ]
     },
 
     "dribbling": {
         "easy": [
-            "Cone slalom dribble",
-            "Ball mastery touches"
+            {
+                "name": "Cone slalom dribble",
+                "skill": "dribbling",
+                "difficulty": "easy",
+                "description": "Navigate through cones while dribbling to improve control.",
+                "instructions": "Set up cones in a zigzag pattern. Dribble through them at a comfortable pace, keeping the ball close."
+            },
+            {
+                "name": "Ball mastery touches",
+                "skill": "dribbling",
+                "difficulty": "easy",
+                "description": "Perform various touches to master ball control.",
+                "instructions": "In a small area, practice inside/outside foot touches, step-overs, and other ball mastery moves."
+            }
         ],
         "medium": [
-            "Speed dribble with turns",
-            "Change-of-direction dribbling"
+            {
+                "name": "Speed dribble with turns",
+                "skill": "dribbling",
+                "difficulty": "medium",
+                "description": "Combine speed and turning while dribbling.",
+                "instructions": "Dribble at speed, incorporating quick turns and changes of direction around obstacles."
+            },
+            {
+                "name": "Change-of-direction dribbling",
+                "skill": "dribbling",
+                "difficulty": "medium",
+                "description": "Practice sudden direction changes while maintaining control.",
+                "instructions": "Set up markers. Dribble towards them and change direction sharply, keeping the ball glued to your feet."
+            }
         ],
         "hard": [
-            "1v1 shadow dribbling",
-            "Tight-space dribbling under fatigue"
+            {
+                "name": "1v1 shadow dribbling",
+                "skill": "dribbling",
+                "difficulty": "hard",
+                "description": "Dribble against an imaginary defender in tight spaces.",
+                "instructions": "In a confined area, dribble as if evading a defender, using feints and quick moves."
+            },
+            {
+                "name": "Tight-space dribbling under fatigue",
+                "skill": "dribbling",
+                "difficulty": "hard",
+                "description": "Maintain dribbling quality when tired.",
+                "instructions": "After warming up, dribble in tight spaces for extended periods, focusing on control despite fatigue."
+            }
         ]
     },
 
     "passing": {
         "easy": [
-            "Wall passes",
-            "Short passing accuracy drill"
+            {
+                "name": "Wall passes",
+                "skill": "passing",
+                "difficulty": "easy",
+                "description": "Practice passing against a wall for accuracy.",
+                "instructions": "Pass the ball against a wall and receive it back, focusing on weight and direction."
+            },
+            {
+                "name": "Short passing accuracy drill",
+                "skill": "passing",
+                "difficulty": "easy",
+                "description": "Improve short-range passing accuracy.",
+                "instructions": "With a partner, pass back and forth over short distances, aiming for precision."
+            }
         ],
         "medium": [
-            "One-touch passing circuit",
-            "Pass-and-move drill"
+            {
+                "name": "One-touch passing circuit",
+                "skill": "passing",
+                "difficulty": "medium",
+                "description": "Perform one-touch passes in a circuit.",
+                "instructions": "Set up cones. Move around them, passing one-touch to partners at each station."
+            },
+            {
+                "name": "Pass-and-move drill",
+                "skill": "passing",
+                "difficulty": "medium",
+                "description": "Combine passing with movement.",
+                "instructions": "Pass to a moving teammate and immediately move to receive a return pass."
+            }
         ],
         "hard": [
-            "Passing under fatigue",
-            "Long passing accuracy drill"
+            {
+                "name": "Passing under fatigue",
+                "skill": "passing",
+                "difficulty": "hard",
+                "description": "Maintain passing quality when tired.",
+                "instructions": "After intense activity, continue passing drills, emphasizing accuracy under fatigue."
+            },
+            {
+                "name": "Long passing accuracy drill",
+                "skill": "passing",
+                "difficulty": "hard",
+                "description": "Work on long-range passing precision.",
+                "instructions": "Pass over longer distances, focusing on trajectory and accuracy to a specific spot."
+            }
         ]
     },
 
     "pace": {
         "easy": [
-            "Short acceleration sprints",
-            "Sprint technique drill"
+            {
+                "name": "Short acceleration sprints",
+                "skill": "pace",
+                "difficulty": "easy",
+                "description": "Build acceleration with short sprints.",
+                "instructions": "Sprint 10-20 meters from a standing start, focusing on explosive power."
+            },
+            {
+                "name": "Sprint technique drill",
+                "skill": "pace",
+                "difficulty": "easy",
+                "description": "Improve sprinting form.",
+                "instructions": "Practice sprint mechanics: arm swing, knee lift, and foot strike over short distances."
+            }
         ],
         "medium": [
-            "Sprint and deceleration drill",
-            "Sprint with direction change"
+            {
+                "name": "Sprint and deceleration drill",
+                "skill": "pace",
+                "difficulty": "medium",
+                "description": "Combine sprinting with controlled stopping.",
+                "instructions": "Sprint to a marker, then decelerate smoothly. Repeat with varying distances."
+            },
+            {
+                "name": "Sprint with direction change",
+                "skill": "pace",
+                "difficulty": "medium",
+                "description": "Incorporate turns into sprints.",
+                "instructions": "Sprint forward, then change direction at a cone, maintaining speed."
+            }
         ],
         "hard": [
-            "Repeated sprint ability",
-            "Sprint endurance intervals"
+            {
+                "name": "Repeated sprint ability",
+                "skill": "pace",
+                "difficulty": "hard",
+                "description": "Test and build repeated sprint capacity.",
+                "instructions": "Perform multiple short sprints with minimal rest, simulating game scenarios."
+            },
+            {
+                "name": "Sprint endurance intervals",
+                "skill": "pace",
+                "difficulty": "hard",
+                "description": "Endure longer sprints with intervals.",
+                "instructions": "Sprint for 30-60 seconds, rest, and repeat, building endurance."
+            }
         ]
     },
 
     "stamina": {
         "easy": [
-            "Light tempo run",
-            "Continuous jogging drill"
+            {
+                "name": "Light tempo run",
+                "skill": "stamina",
+                "difficulty": "easy",
+                "description": "Build base endurance with light running.",
+                "instructions": "Run at a comfortable pace for 20-30 minutes, maintaining steady breathing."
+            },
+            {
+                "name": "Continuous jogging drill",
+                "skill": "stamina",
+                "difficulty": "easy",
+                "description": "Sustain jogging for extended periods.",
+                "instructions": "Jog continuously for 15-25 minutes, focusing on rhythm and posture."
+            }
         ],
         "medium": [
-            "Interval running",
-            "Tempo endurance runs"
+            {
+                "name": "Interval running",
+                "skill": "stamina",
+                "difficulty": "medium",
+                "description": "Alternate running intensities.",
+                "instructions": "Run fast for 1 minute, jog for 2 minutes, repeat for 20-30 minutes."
+            },
+            {
+                "name": "Tempo endurance runs",
+                "skill": "stamina",
+                "difficulty": "medium",
+                "description": "Run at a challenging but sustainable pace.",
+                "instructions": "Maintain a 'tempo' pace (faster than jogging) for 20-40 minutes."
+            }
         ],
         "hard": [
-            "High-intensity endurance run",
-            "HIIT stamina circuit"
+            {
+                "name": "High-intensity endurance run",
+                "skill": "stamina",
+                "difficulty": "hard",
+                "description": "Push endurance with high intensity.",
+                "instructions": "Run at near-max effort for intervals, building overall stamina."
+            },
+            {
+                "name": "HIIT stamina circuit",
+                "skill": "stamina",
+                "difficulty": "hard",
+                "description": "High-intensity interval training for stamina.",
+                "instructions": "Alternate high-effort bursts (sprints, drills) with short rests for 30-45 minutes."
+            }
         ]
     }
 }

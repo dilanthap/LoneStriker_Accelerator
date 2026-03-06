@@ -113,11 +113,11 @@ export default function LogTrainingScreen({ navigation, route }) {
     );
   }
 
-  // Flatten drills from plan.nextSession, keeping skill
+  // Flatten drills from plan.nextSession, keeping skill and full drill data
   const drills = [];
   Object.keys(plan.nextSession || {}).forEach(skill => {
-    plan.nextSession[skill].forEach(name => {
-      drills.push({ name, skill });
+    plan.nextSession[skill].forEach(drill => {
+      drills.push({ ...drill, skill });
     });
   });
 
@@ -354,6 +354,8 @@ export default function LogTrainingScreen({ navigation, route }) {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{currentDrill.name}</Text>
+      <Text style={styles.description}>{currentDrill.description}</Text>
+      <Text style={styles.instructions}>{currentDrill.instructions}</Text>
       <Text style={styles.subtitle}>Drill {currentIndex + 1} of {drills.length}</Text>
 
       {visibleFields.includes("shotsTaken") && (
@@ -440,6 +442,18 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: COLORS.text,
     marginBottom: 10,
+  },
+  description: {
+    fontSize: 16,
+    color: COLORS.text,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  instructions: {
+    fontSize: 14,
+    color: COLORS.muted,
+    marginBottom: 16,
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: 14,

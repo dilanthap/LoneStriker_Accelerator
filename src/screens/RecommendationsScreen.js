@@ -99,11 +99,11 @@ export default function RecommendationsScreen() {
           {data.nextSession && (
             <>
               <Text style={styles.sectionTitle}>Next Session Plan</Text>
-              {data.nextSession.map((drill, index) => (
+              {Object.values(data.nextSession).flat().map((drill, index) => (
                 <View key={index} style={styles.drillCard}>
-                  <Text style={styles.drillType}>{drill.type}</Text>
+                  <Text style={styles.drillType}>{drill.skill}</Text>
                   <Text style={styles.drillName}>{drill.name}</Text>
-                  <Text style={styles.drillTime}>{drill.time}</Text>
+                  <Text style={styles.drillTime}>{drill.difficulty}</Text>
                 </View>
               ))}
             </>
