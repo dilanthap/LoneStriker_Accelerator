@@ -7,6 +7,7 @@ import {
   Alert,
   ScrollView,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { COLORS } from "../theme/colors";
 import { supabase } from "../lib/supabase";
 
@@ -21,6 +22,8 @@ export default function SettingsScreen() {
   const [dominantFoot, setDominantFoot] = useState("right");
   const [position, setPosition] = useState("ST");
 
+  const PROFILE_KEY = "user_profile";
+
   // skill attributes come from context which persists them
   const { skills, setSkill } = useSkills();
 
@@ -32,6 +35,22 @@ export default function SettingsScreen() {
       }
     };
     fetchUser();
+
+    // Load saved profile data
+    const loadProfile = async () => {
+      try {
+        const savedProfile = await AsyncStorage.getItem(PROFILE_KEY);
+        if (savedProfile) {
+          const parsed = JSON.parse(savedProfile);
+          if (parsed.age) setAge(parsed.age);
+          if (parsed.dominantFoot) setDominantFoot(parsed.dominantFoot);
+          if (parsed.position) setPosition(parsed.position);
+        }
+      } catch (err) {
+        console.log("Failed to load profile", err);
+      }
+    };
+    loadProfile();
   }, []);
 
   // helper used when user adjusts one of the five skill numbers
@@ -39,9 +58,15 @@ export default function SettingsScreen() {
     setSkill(attr, val);
   };
 
-  const handleSaveProfile = () => {
-    Alert.alert("Saved", "Player profile updated successfully.");
-    // Later: save to Supabase
+  const handleSaveProfile = async () => {
+    try {
+      const profileData = { age, dominantFoot, position };
+      await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profileData));
+      Alert.alert("Saved", "Player profile updated successfully.");
+    } catch (err) {
+      console.log("Failed to save profile", err);
+      Alert.alert("Error", "Failed to save profile. Please try again.");
+    }
   };
 
   const handleLogout = async () => {
@@ -97,6 +122,33 @@ export default function SettingsScreen() {
             onPress={() => setPosition(pos)}
           />
         ))}
+      </View>
+
+      {/* Skill Overview — visual read-only summary above the counters */}
+      <Text style={styles.sectionTitle}>Skill Overview</Text>
+      <View style={styles.skillOverviewCard}>
+        {Object.entries(skills).map(([skill, value]) => {
+          const barColor = value >= 7 ? "#4CAF50" : value >= 5 ? "#FFC107" : "#FF5252";
+          return (
+            <View key={skill} style={styles.skillOverviewRow}>
+              <Text style={styles.skillOverviewLabel}>
+                {skill.charAt(0).toUpperCase() + skill.slice(1)}
+              </Text>
+              <View style={styles.skillOverviewTrack}>
+                <View
+                  style={[
+                    styles.skillOverviewFill,
+                    {
+                      width: `${(value / 10) * 100}%`,
+                      backgroundColor: barColor,
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={styles.skillOverviewValue}>{value}/10</Text>
+            </View>
+          );
+        })}
       </View>
 
       {/* SKILL ATTRIBUTES */}
@@ -267,6 +319,43 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
     fontSize: 18,
     color: COLORS.text,
+  },
+
+  skillOverviewCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 10,
+  },
+  skillOverviewRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  skillOverviewLabel: {
+    width: 75,
+    fontSize: 13,
+    color: COLORS.text,
+    fontWeight: "600",
+  },
+  skillOverviewTrack: {
+    flex: 1,
+    height: 8,
+    backgroundColor: "#e0e0e0",
+    borderRadius: 4,
+    overflow: "hidden",
+    marginHorizontal: 10,
+  },
+  skillOverviewFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  skillOverviewValue: {
+    width: 35,
+    fontSize: 12,
+    color: COLORS.muted,
+    textAlign: "right",
+    fontWeight: "600",
   },
 
   saveButton: {

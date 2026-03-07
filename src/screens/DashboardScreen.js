@@ -10,7 +10,7 @@ import {
 import { COLORS } from "../theme/colors";
 
 import { useSkills } from "../context/SkillContext";
-import { fetchTrainingPlan, API_BASE } from "../lib/api";
+import { fetchTrainingPlan, fetchHistory } from "../lib/api";
 import { supabase } from "../lib/supabase";
 
 // default mappings used when there is no plan
@@ -69,11 +69,7 @@ export default function DashboardScreen({ navigation }) {
       try {
         const { data: userData } = await supabase.auth.getUser();
         const userId = userData?.user?.id;
-        const url = userId
-          ? `${API_BASE}/history?user_id=${encodeURIComponent(userId)}`
-          : `${API_BASE}/history`;
-        const res = await fetch(url);
-        const data = await res.json();
+        const data = await fetchHistory(userId);
         setSessionCount(Array.isArray(data) ? data.length : 0);
       } catch (err) {
         console.log("Failed to fetch session count", err);
@@ -218,6 +214,36 @@ return (
         </View>
       ))}
 
+      {/* Model Confidence — only show after plan is generated */}
+      {plan && plan.confidence_scores && (
+        <>
+          <Text style={styles.sectionTitle}>Model Confidence</Text>
+          <View style={styles.confidenceCard}>
+            <Text style={styles.confidenceSubtext}>
+              How strongly the AI predicts each skill as your primary weakness
+            </Text>
+            {Object.entries(plan.confidence_scores).map(([skill, score]) => (
+              <View key={skill} style={styles.confidenceRow}>
+                <Text style={styles.confidenceLabel}>
+                  {skill.charAt(0).toUpperCase() + skill.slice(1)}
+                </Text>
+                <View style={styles.confidenceBarTrack}>
+                  <View
+                    style={[
+                      styles.confidenceBarFill,
+                      { width: `${Math.round(score * 100)}%` },
+                    ]}
+                  />
+                </View>
+                <Text style={styles.confidencePct}>
+                  {Math.round(score * 100)}%
+                </Text>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+
       {/* AI Insight */}
       <View style={styles.aiInsight}>
         <Text style={styles.aiText}>
@@ -321,6 +347,49 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.primary,
     fontWeight: "600"
+  },
+
+  confidenceCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 15,
+  },
+  confidenceSubtext: {
+    fontSize: 12,
+    color: COLORS.muted,
+    marginBottom: 14,
+    fontStyle: "italic",
+  },
+  confidenceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  confidenceLabel: {
+    width: 75,
+    fontSize: 13,
+    color: COLORS.text,
+    fontWeight: "600",
+  },
+  confidenceBarTrack: {
+    flex: 1,
+    height: 8,
+    backgroundColor: "#e0e0e0",
+    borderRadius: 4,
+    overflow: "hidden",
+    marginHorizontal: 10,
+  },
+  confidenceBarFill: {
+    height: "100%",
+    backgroundColor: COLORS.primary,
+    borderRadius: 4,
+  },
+  confidencePct: {
+    width: 35,
+    fontSize: 12,
+    color: COLORS.muted,
+    textAlign: "right",
   },
 
   aiInsight: {

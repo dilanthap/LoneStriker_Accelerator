@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { COLORS } from "../theme/colors";
 import { useSkills } from "../context/SkillContext";
-import { logSession, API_BASE } from "../lib/api";
+import { logSession } from "../lib/api";
 import { supabase } from "../lib/supabase";
 
 // timers are defined at top level so they aren't recreated on every render

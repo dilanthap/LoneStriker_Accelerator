@@ -19,6 +19,24 @@ export default function HistoryScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const filterByTimeRange = (sessions) => {
+    if (timeRange === "All") return sessions;
+
+    const now = new Date();
+    const cutoff = new Date();
+
+    if (timeRange === "Week") {
+      cutoff.setDate(now.getDate() - 7);
+    } else if (timeRange === "Month") {
+      cutoff.setMonth(now.getMonth() - 1);
+    }
+
+    return sessions.filter((session) => {
+      const sessionDate = new Date(session.timestamp);
+      return sessionDate >= cutoff;
+    });
+  };
+
   const SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina"];
   const SKILL_DISPLAY = {
     shooting: "Shooting",
@@ -71,11 +89,13 @@ export default function HistoryScreen() {
     return result;
   };
 
-  const progressData = computeProgress(history);
+  const getFilteredSessions = () => filterByTimeRange(history);
+  const filteredHistory = getFilteredSessions();
+  const progressData = computeProgress(filteredHistory);
 
   // Get last 5 sessions for skill trend chart
   const getLast5Sessions = () => {
-    return history.slice(0, 5).reverse();
+    return filteredHistory.slice(0, 5).reverse();
   };
 
   const last5Sessions = getLast5Sessions();
@@ -92,7 +112,7 @@ export default function HistoryScreen() {
       <Text style={styles.title}>Training History</Text>
 
       {/* Progress Snapshot - Dynamic */}
-      {history.length > 0 && (
+      {filteredHistory.length > 0 && (
         <View style={styles.snapshotRow}>
           {SKILLS.slice(0, 3).map((skill) => {
             const delta = progressData[skill] || 0;
@@ -172,7 +192,7 @@ export default function HistoryScreen() {
       )}
 
       {/* Insight Card */}
-      {history.length > 0 && (
+      {filteredHistory.length > 0 && (
         <View style={styles.insightCard}>
           <Text style={styles.insightTitle}>Insight</Text>
           <Text style={styles.insightText}>
@@ -192,10 +212,10 @@ export default function HistoryScreen() {
 
       {loading ? (
         <ActivityIndicator size="large" color={COLORS.primary} />
-      ) : history.length === 0 ? (
+      ) : filteredHistory.length === 0 ? (
         <Text style={styles.noDataText}>No training sessions logged yet.</Text>
       ) : (
-        history.map((session, index) => {
+        filteredHistory.map((session, index) => {
           const stats = session.drill_results
             .filter((dr) => {
               if (dr.metric === "time") {
@@ -224,6 +244,11 @@ export default function HistoryScreen() {
             />
           );
         })
+      )}
+      {filteredHistory.length === 0 && !loading && (
+        <Text style={styles.noDataText}>
+          No sessions found for the selected time range.
+        </Text>
       )}
     </ScrollView>
   );
