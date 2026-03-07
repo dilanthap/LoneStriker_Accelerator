@@ -21,15 +21,6 @@ export default function SettingsScreen() {
   const [dominantFoot, setDominantFoot] = useState("right");
   const [position, setPosition] = useState("ST");
 
-  const [environment, setEnvironment] = useState("backyard");
-  const [spaceSize, setSpaceSize] = useState("small");
-
-  const [skillGoals, setSkillGoals] = useState({
-    finishing: true,
-    ballMastery: false,
-    playmaking: false,
-  });
-
   // skill attributes come from context which persists them
   const { skills, setSkill } = useSkills();
 
@@ -43,28 +34,12 @@ export default function SettingsScreen() {
     fetchUser();
   }, []);
 
-  const toggleGoal = (key) => {
-    setSkillGoals((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
-  };
-
   // helper used when user adjusts one of the five skill numbers
   const handleSkillChange = (attr, val) => {
     setSkill(attr, val);
   };
 
   const handleSaveProfile = () => {
-    const selectedGoals = Object.values(skillGoals).some(Boolean);
-    if (!selectedGoals) {
-      Alert.alert(
-        "Profile incomplete",
-        "Select at least one skill goal so we can personalise training."
-      );
-      return;
-    }
-
     Alert.alert("Saved", "Player profile updated successfully.");
     // Later: save to Supabase
   };
@@ -124,7 +99,6 @@ export default function SettingsScreen() {
         ))}
       </View>
 
-      {/* TRAINING ENVIRONMENT */}
       {/* SKILL ATTRIBUTES */}
       <Text style={styles.sectionTitle}>Skill Attributes</Text>
 
@@ -152,51 +126,6 @@ export default function SettingsScreen() {
         label="Stamina"
         value={skills.stamina}
         onChange={(v) => handleSkillChange("stamina", v)}
-      />
-
-      <Text style={styles.sectionTitle}>Training Environment</Text>
-
-      <Text style={styles.label}>Environment</Text>
-      <View style={styles.row}>
-        {["backyard", "garage", "field"].map((env) => (
-          <OptionButton
-            key={env}
-            label={env}
-            selected={environment === env}
-            onPress={() => setEnvironment(env)}
-          />
-        ))}
-      </View>
-
-      <Text style={styles.label}>Space Size</Text>
-      <View style={styles.row}>
-        {["small", "medium", "large"].map((size) => (
-          <OptionButton
-            key={size}
-            label={size}
-            selected={spaceSize === size}
-            onPress={() => setSpaceSize(size)}
-          />
-        ))}
-      </View>
-
-      {/* SKILL GOALS */}
-      <Text style={styles.sectionTitle}>Skill Goals</Text>
-
-      <Checkbox
-        label="Match Finishing"
-        checked={skillGoals.finishing}
-        onPress={() => toggleGoal("finishing")}
-      />
-      <Checkbox
-        label="Ball Mastery"
-        checked={skillGoals.ballMastery}
-        onPress={() => toggleGoal("ballMastery")}
-      />
-      <Checkbox
-        label="Playmaking"
-        checked={skillGoals.playmaking}
-        onPress={() => toggleGoal("playmaking")}
       />
 
       <TouchableOpacity style={styles.saveButton} onPress={handleSaveProfile}>
@@ -257,15 +186,6 @@ function OptionButton({ label, selected, onPress }) {
   );
 }
 
-function Checkbox({ label, checked, onPress }) {
-  return (
-    <TouchableOpacity style={styles.checkboxRow} onPress={onPress}>
-      <View style={[styles.checkbox, checked && styles.checkboxChecked]} />
-      <Text style={styles.checkboxLabel}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
 /* ---------- STYLES ---------- */
 
 const styles = StyleSheet.create({
@@ -320,24 +240,6 @@ const styles = StyleSheet.create({
   optionTextSelected: {
     color: "#fff",
     fontWeight: "600",
-  },
-  checkboxRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  checkbox: {
-    width: 18,
-    height: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginRight: 10,
-  },
-  checkboxChecked: {
-    backgroundColor: COLORS.primary,
-  },
-  checkboxLabel: {
-    color: COLORS.text,
   },
 
   /* counters used for skill attribute inputs */
