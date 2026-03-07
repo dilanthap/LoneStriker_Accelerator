@@ -262,21 +262,25 @@ export default function LogTrainingScreen({ navigation, route }) {
         const skill = drill.skill;
         const name = drill.name || null;
 
+        // NEW — benchmark comes from the drill object
         if (result.shotsTaken && result.shotsOnTarget) {
           drill_results.push({
             skill,
             metric: "accuracy",
             actual: parseInt(result.shotsOnTarget) || 0,
             target: parseInt(result.shotsTaken) || 1,
+            benchmark: drill.benchmark || 0.70,
             drill_name: name,
           });
         }
+        // NEW — benchmark comes from the drill object
         if (result.passesAttempted && result.passesCompleted) {
           drill_results.push({
             skill,
             metric: "accuracy",
             actual: parseInt(result.passesCompleted) || 0,
             target: parseInt(result.passesAttempted) || 1,
+            benchmark: drill.benchmark || 0.70,
             drill_name: name,
           });
         }
@@ -288,11 +292,13 @@ export default function LogTrainingScreen({ navigation, route }) {
         result.timeSeconds !== null &&
         result.timeSeconds !== undefined
       ) {
+        // NEW — uses per-drill target_seconds and timed_metric
         drill_results.push({
           skill,
           metric: "time",
           actual: parseInt(result.timeSeconds) || 0,
-          target: 60, // Assume 60 seconds target
+          target: drill.target_seconds || 60,
+          timed_metric: drill.timed_metric || "speed",
           drill_name: name,
         });
       }

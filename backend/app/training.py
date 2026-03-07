@@ -16,13 +16,63 @@ except Exception as e:
     print(f"[WARNING] Supabase client initialization failed: {e}")
     supabase_client = None
 
-# in-memory stores used for demo and as fallback; would normally back to a real database
-USER_HISTORY: Dict[str, Dict[str, Dict[str, int]]] = {}
+# in-memory store used for demo and as fallback; would normally back to a real database
 TRAINING_LOGS: Dict[str, List[Dict]] = {}
 
 
 def _clamp(value: float) -> float:
     return max(1.0, min(10.0, value))
+
+
+def get_bad_streak_from_history(user_id: str, skill: str) -> int:
+    """
+    Count consecutive recent sessions where the player underperformed (ratio < 0.8)
+    for a given skill. Reads from Supabase so it survives server restarts.
+    Falls back to 0 if Supabase is unavailable.
+    """
+    if not supabase_client or not user_id or user_id == "anonymous":
+        return 0
+    try:
+        result = supabase_client.table("training_sessions") \
+            .select("drill_results") \
+            .eq("user_id", user_id) \
+            .order("timestamp", desc=True) \
+            .limit(3) \
+            .execute()
+
+        streak = 0
+        for session in result.data:
+            skill_results = [
+                dr for dr in session.get("drill_results", [])
+                if dr.get("skill") == skill
+            ]
+            if not skill_results:
+                break
+            # Check if any drill for this skill was underperformed
+            underperformed = False
+            for dr in skill_results:
+                if dr.get("metric") == "accuracy" and dr.get("target", 0) > 0:
+                    benchmark = dr.get("benchmark", 0.70)
+                    player_acc = dr.get("actual", 0) / dr.get("target", 1)
+                    ratio = player_acc / benchmark
+                    if ratio < 0.8:
+                        underperformed = True
+                elif dr.get("metric") == "time" and dr.get("actual", 0) > 0:
+                    timed = dr.get("timed_metric", "speed")
+                    if timed == "speed":
+                        ratio = dr.get("target", 60) / dr.get("actual", 1)
+                    else:
+                        ratio = dr.get("actual", 1) / dr.get("target", 60)
+                    if ratio < 0.8:
+                        underperformed = True
+            if underperformed:
+                streak += 1
+            else:
+                break  # streak must be consecutive
+        return streak
+    except Exception as e:
+        print(f"[WARNING] Could not compute bad streak: {e}")
+        return 0
 
 
 def update_attributes(
@@ -37,14 +87,23 @@ def update_attributes(
     ratios_by_skill: Dict[str, List[float]] = defaultdict(list)
 
     for dr in drill_results:
-        if dr.metric in ("accuracy", "count"):
+        if dr.metric == "accuracy":
             if dr.target == 0:
                 continue
-            ratio = dr.actual / dr.target
+            player_accuracy = dr.actual / dr.target
+            benchmark = getattr(dr, "benchmark", 0.70)
+            if benchmark == 0:
+                continue
+            ratio = player_accuracy / benchmark
+
         elif dr.metric == "time":
             if dr.actual == 0:
                 continue
-            ratio = dr.target / dr.actual
+            timed_metric = getattr(dr, "timed_metric", "speed")
+            if timed_metric == "endurance":
+                ratio = dr.actual / dr.target   # more time = better
+            else:
+                ratio = dr.target / dr.actual   # less time = better
         else:
             continue
 
@@ -55,38 +114,23 @@ def update_attributes(
         weight = 0.2 / len(ratios)
         delta = (avg_ratio - 1.0) * weight
 
-        decrease_allowed = False
-        if avg_ratio < 0.8 and delta < 0:
-            if user_id:
-                user_hist = USER_HISTORY.setdefault(user_id, {})
-                skill_hist = user_hist.setdefault(skill, {"bad_streak": 0})
-                skill_hist["bad_streak"] += 1
-                if skill_hist["bad_streak"] >= 3:
-                    decrease_allowed = True
-        else:
-            if user_id:
-                user_hist = USER_HISTORY.setdefault(user_id, {})
-                skill_hist = user_hist.setdefault(skill, {"bad_streak": 0})
-                skill_hist["bad_streak"] = 0
-
-        if delta < 0 and not decrease_allowed:
-            delta = 0.0
+        # Only allow decrease if player has underperformed 3 sessions in a row
+        if delta < 0:
+            streak = get_bad_streak_from_history(user_id, skill)
+            if streak < 3:
+                delta = 0.0
 
         old_value = updated.get(skill, 1.0)
         new_value = _clamp(old_value + delta)
         updated[skill] = new_value
-        changes[skill] = new_value - old_value
+        changes[skill] = round(new_value - old_value, 3)
 
         if changes[skill] > 0:
-            insights.append(f"{skill} improved by {changes[skill]:.2f}.")
+            insights.append(f"{skill.capitalize()} improved by {changes[skill]:.2f}.")
         elif changes[skill] < 0:
-            streak = (
-                USER_HISTORY.get(user_id, {}).get(skill, {}).get("bad_streak", 0)
-                if user_id
-                else 0
-            )
             insights.append(
-                f"{skill} decreased by {abs(changes[skill]):.2f} (bad-streak={streak})."
+                f"{skill.capitalize()} decreased by {abs(changes[skill]):.2f} "
+                f"after consistently underperforming."
             )
 
     return updated, changes, insights

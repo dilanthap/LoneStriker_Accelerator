@@ -21,6 +21,10 @@ class DrillResult(BaseModel):
     target: float
     # human-readable drill name (e.g. "5‑shot challenge")
     drill_name: str | None = None
+    # for accuracy drills: minimum accuracy ratio to maintain skill
+    benchmark: float | None = None
+    # for time drills: "speed" (lower is better) or "endurance" (higher is better)
+    timed_metric: str | None = None
 
 
 class LogSessionRequest(BaseModel):
