@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -6,51 +6,50 @@ import {
   ScrollView,
   FlatList,
   ActivityIndicator,
-  TouchableOpacity,
 } from "react-native";
 import { COLORS } from "../theme/colors";
-import { getRecommendation } from "../lib/api";
+import { useSkills } from "../context/SkillContext";
+import { fetchTrainingPlan } from "../lib/api";
 
-export default function RecommendationsScreen() {
-  const [loading, setLoading] = useState(false);
-  const [data, setData] = useState(null);
+export default function RecommendationsScreen({ route }) {
+  const { skills } = useSkills();
+  const [data, setData] = useState(route?.params?.plan || null);
+  const [loading, setLoading] = useState(!data);
+  const [error, setError] = useState(null);
 
-  const handleGenerate = async () => {
-    setLoading(true);
-
-    try {
-      // Replace later with real player data from Supabase
-      const playerData = {
-        finishing: 75,
-        pace: 80,
-        positioning: 70,
-        stamina: 65,
-      };
-
-      const response = await getRecommendation(playerData);
-      setData(response);
-    } catch (error) {
-      console.log("Backend error:", error);
+  // Load plan on mount if not passed via params
+  useEffect(() => {
+    if (!data) {
+      loadPlan();
     }
+  }, []);
 
-    setLoading(false);
+  const loadPlan = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetchTrainingPlan(skills);
+      setData(response);
+    } catch (err) {
+      console.log("Error loading plan:", err);
+      setError(err.message || "Failed to load recommendations");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <ScrollView style={styles.container}>
-      {/* Generate Button */}
-      <TouchableOpacity style={styles.generateButton} onPress={handleGenerate}>
-        <Text style={styles.generateButtonText}>
-          Generate This Week’s Plan
-        </Text>
-      </TouchableOpacity>
-
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       {loading && (
         <ActivityIndicator
           size="large"
           color={COLORS.primary}
           style={{ marginTop: 20 }}
         />
+      )}
+
+      {error && (
+        <Text style={{ color: "red", margin: 10 }}>Error: {error}</Text>
       )}
 
       {!loading && data && (
@@ -63,12 +62,37 @@ export default function RecommendationsScreen() {
             {data.subtext || "Personalized based on your latest stats."}
           </Text>
 
+          {/* Confidence Scores Breakdown */}
+          {data.confidence_scores && Object.keys(data.confidence_scores).length > 0 && (
+            <>
+              <Text style={styles.sectionTitle}>Model Confidence</Text>
+              <View style={styles.confidenceSection}>
+                {Object.entries(data.confidence_scores || {}).map(([skill, score]) => (
+                  <View key={skill} style={styles.barRow}>
+                    <Text style={styles.barLabel}>
+                      {skill.charAt(0).toUpperCase() + skill.slice(1)} ({Math.round(score * 100)}%)
+                    </Text>
+                    <View style={styles.barTrack}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          { width: `${Math.round(score * 100)}%` },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+
           {/* Skill Snapshot */}
           {data.skills && (
             <>
               <Text style={styles.sectionTitle}>Skill Snapshot</Text>
               <FlatList
                 horizontal
+                scrollEnabled={false}
                 data={data.skills}
                 keyExtractor={(item) => item.name}
                 showsHorizontalScrollIndicator={false}
@@ -98,7 +122,7 @@ export default function RecommendationsScreen() {
           {/* Next Session Plan */}
           {data.nextSession && (
             <>
-              <Text style={styles.sectionTitle}>Next Session Plan</Text>
+              <Text style={styles.sectionTitle}>Recommended Drills</Text>
               {Object.values(data.nextSession).flat().map((drill, index) => (
                 <View key={index} style={styles.drillCard}>
                   <Text style={styles.drillType}>{drill.skill}</Text>
@@ -129,18 +153,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
     padding: 20,
   },
-  generateButton: {
-    backgroundColor: COLORS.primary,
-    padding: 15,
-    borderRadius: 12,
-    alignItems: "center",
-    marginBottom: 15,
-  },
-  generateButtonText: {
-    color: "#fff",
-    fontWeight: "bold",
-    fontSize: 16,
-  },
   title: {
     fontSize: 24,
     color: COLORS.primary,
@@ -158,6 +170,32 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     marginTop: 15,
     marginBottom: 10,
+  },
+  confidenceSection: {
+    backgroundColor: COLORS.cardBackground,
+    padding: 15,
+    borderRadius: 12,
+    marginBottom: 15,
+  },
+  barRow: {
+    marginBottom: 15,
+  },
+  barLabel: {
+    fontSize: 12,
+    color: COLORS.text,
+    fontWeight: "600",
+    marginBottom: 5,
+  },
+  barTrack: {
+    height: 8,
+    backgroundColor: "#e0e0e0",
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  barFill: {
+    height: "100%",
+    backgroundColor: COLORS.primary,
+    borderRadius: 4,
   },
   skillCard: {
     backgroundColor: COLORS.cardBackground,
@@ -224,4 +262,3 @@ const styles = StyleSheet.create({
     color: COLORS.successText,
   },
 });
-

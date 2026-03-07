@@ -16,7 +16,7 @@ import pandas as pd
 # `backend.app.main` (when running from the workspace root).
 from app.models import PlayerInput, LogSessionRequest, LogSessionResponse
 from app.recommendation import generate_daily_training_plan
-from app.training import update_attributes, record_session, TRAINING_LOGS
+from app.training import update_attributes, record_session, TRAINING_LOGS, supabase_client
 
 app = FastAPI()
 
@@ -35,38 +35,40 @@ app.add_middleware(
 # repository's root.
 MODEL_DIR = os.path.join(BASE_DIR, "knn_Model")
 knn_model = joblib.load(os.path.join(MODEL_DIR, "striker_knn_model.pkl"))
-scaler = joblib.load(os.path.join(MODEL_DIR, "skill_scaler.pkl"))
+# NOTE: The KNN model was trained on raw 1-10 scaled values (MinMaxScaler with feature_range=(1,10))
+# so we pass user ratings directly without re-scaling. The model must be trained with weights="distance".
 
 SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina"]
 
 
 @app.post("/recommend")
 def recommend_training_plan(player: PlayerInput):
-    # Convert Pydantic model to dict (ratings are 0-10)
+    # Convert Pydantic model to dict (ratings are 1-10)
     user_skills = player.dict()
 
-    # Convert 0-10 user ratings to 0-100 percentages to match training data
-    user_skills_pct = {k: v * 10 for k, v in user_skills.items()}
-    user_df = pd.DataFrame([user_skills_pct])[SKILLS]
-
-    # Scale input
-    user_scaled = scaler.transform(user_df)
+    # Create DataFrame with 1-10 user ratings (matching training data distribution)
+    user_df = pd.DataFrame([user_skills])[SKILLS]
 
     # Predict weakness
-    predicted_weakness = knn_model.predict(user_scaled)[0]
+    predicted_weakness = knn_model.predict(user_df)[0]
+    
+    # Get confidence scores for each skill class
+    proba = knn_model.predict_proba(user_df)[0]
+    class_labels = knn_model.classes_.tolist()
+    confidence_scores = {label: round(float(prob), 2) for label, prob in zip(class_labels, proba)}
 
     # Generate daily training plan
     training_plan = generate_daily_training_plan(predicted_weakness, user_skills)
 
-    # Build skill snapshot for frontend (use percentage values)
+    # Build skill snapshot for frontend (use 1-10 values)
     skills_snapshot = []
     for skill in SKILLS:
-        value = user_skills_pct.get(skill, 0)
+        value = user_skills.get(skill, 0)
 
-        if value >= 75:
+        if value >= 7:
             status = "Strong"
             trend = "↑"
-        elif value >= 60:
+        elif value >= 5:
             status = "Solid"
             trend = "→"
         else:
@@ -90,6 +92,7 @@ def recommend_training_plan(player: PlayerInput):
         ],
         "nextSession": training_plan,
         "confidence": "Your stronger attributes are stable — no regression detected.",
+        "confidence_scores": confidence_scores,
     }
 
 
@@ -116,4 +119,16 @@ def log_session(session: LogSessionRequest):
 
 @app.get("/history")
 def get_history(user_id: str = "anonymous"):
+    if supabase_client:
+        try:
+            result = supabase_client.table("training_sessions") \
+                .select("*") \
+                .eq("user_id", user_id) \
+                .order("timestamp", desc=True) \
+                .execute()
+            return result.data
+        except Exception as e:
+            print(f"[WARNING] Failed to fetch from Supabase: {e}")
+            # Fall back to in-memory
+            return TRAINING_LOGS.get(user_id, [])
     return TRAINING_LOGS.get(user_id, [])

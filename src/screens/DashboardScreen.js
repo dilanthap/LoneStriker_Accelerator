@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -10,7 +10,8 @@ import {
 import { COLORS } from "../theme/colors";
 
 import { useSkills } from "../context/SkillContext";
-import { fetchTrainingPlan } from "../lib/api";
+import { fetchTrainingPlan, API_BASE } from "../lib/api";
+import { supabase } from "../lib/supabase";
 
 // default mappings used when there is no plan
 const DEFAULT_FOCUS_SUB = {
@@ -60,6 +61,27 @@ export default function DashboardScreen({ navigation }) {
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [sessionCount, setSessionCount] = useState(0);
+
+  // Fetch session count on mount
+  useEffect(() => {
+    const fetchSessionCount = async () => {
+      try {
+        const { data: userData } = await supabase.auth.getUser();
+        const userId = userData?.user?.id;
+        const url = userId
+          ? `${API_BASE}/history?user_id=${encodeURIComponent(userId)}`
+          : `${API_BASE}/history`;
+        const res = await fetch(url);
+        const data = await res.json();
+        setSessionCount(Array.isArray(data) ? data.length : 0);
+      } catch (err) {
+        console.log("Failed to fetch session count", err);
+      }
+    };
+
+    fetchSessionCount();
+  }, []);
 
   const handleGenerate = async () => {
     setLoading(true);
@@ -126,7 +148,9 @@ return (
 
       {/* Header */}
       <Text style={styles.headerTitle}>Today’s Training</Text>
-      <Text style={styles.subHeader}>Session 12</Text>
+      <Text style={styles.subHeader}>
+        {sessionCount > 0 ? `Session ${sessionCount + 1}` : "First Session"}
+      </Text>
 
       {/* Primary Focus Card */}
       {!plan ? (

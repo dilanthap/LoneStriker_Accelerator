@@ -2,10 +2,21 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
+import os
 
 from app.models import DrillResult
 
-# in-memory stores used for demo; would normally back to a real database
+# Supabase client initialization
+try:
+    from supabase import create_client
+    SUPABASE_URL = os.environ.get("SUPABASE_URL")
+    SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_KEY")
+    supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY) if SUPABASE_URL and SUPABASE_KEY else None
+except Exception as e:
+    print(f"[WARNING] Supabase client initialization failed: {e}")
+    supabase_client = None
+
+# in-memory stores used for demo and as fallback; would normally back to a real database
 USER_HISTORY: Dict[str, Dict[str, Dict[str, int]]] = {}
 TRAINING_LOGS: Dict[str, List[Dict]] = {}
 
@@ -89,4 +100,19 @@ def record_session(
         "user_skills": user_skills.copy(),
         "drill_results": [dr.model_dump() for dr in drill_results],
     }
-    TRAINING_LOGS.setdefault(user_id, []).append(entry)
+    
+    # Try to persist to Supabase if available
+    if supabase_client:
+        try:
+            supabase_client.table("training_sessions").insert({
+                "user_id": user_id,
+                "user_skills": user_skills,
+                "drill_results": [dr.model_dump() for dr in drill_results],
+            }).execute()
+        except Exception as e:
+            print(f"[WARNING] Failed to write to Supabase: {e}")
+            # Fall back to in-memory
+            TRAINING_LOGS.setdefault(user_id, []).append(entry)
+    else:
+        # Use in-memory fallback
+        TRAINING_LOGS.setdefault(user_id, []).append(entry)

@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { COLORS } from "../theme/colors";
 import { useSkills } from "../context/SkillContext";
-import { API_BASE } from "../lib/api";
+import { logSession, API_BASE } from "../lib/api";
 import { supabase } from "../lib/supabase";
 
 // timers are defined at top level so they aren't recreated on every render
@@ -308,18 +308,7 @@ export default function LogTrainingScreen({ navigation, route }) {
         drill_results,
       };
 
-      const res = await fetch(`${API_BASE}/log-session`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(`API error ${res.status}: ${text}`);
-      }
-
-      const data = await res.json();
+      const data = await logSession(payload);
       // data.updated_attributes is the updated skills, round to whole numbers
       const rounded = {};
       Object.entries(data.updated_attributes || {}).forEach(([k, v]) => {

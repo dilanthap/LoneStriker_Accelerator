@@ -6,29 +6,33 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  RefreshControl
+  RefreshControl,
 } from "react-native";
 import { COLORS } from "../theme/colors";
-import { API_BASE } from "../lib/api";
+import { fetchHistory } from "../lib/api";
 import { supabase } from "../lib/supabase";
 
 export default function HistoryScreen() {
-  const [selectedSkill, setSelectedSkill] = useState("Shooting");
+  const [selectedSkill, setSelectedSkill] = useState("shooting");
   const [timeRange, setTimeRange] = useState("Week");
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchHistory = async () => {
-    // include user id if authenticated so each player sees their own logs
+  const SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina"];
+  const SKILL_DISPLAY = {
+    shooting: "Shooting",
+    passing: "Passing",
+    dribbling: "Dribbling",
+    pace: "Pace",
+    stamina: "Stamina",
+  };
+
+  const fetchHistoryData = async () => {
     try {
       const { data: userData } = await supabase.auth.getUser();
       const userId = userData?.user?.id;
-      const url = userId
-        ? `${API_BASE}/history?user_id=${encodeURIComponent(userId)}`
-        : `${API_BASE}/history`;
-      const res = await fetch(url);
-      const data = await res.json();
+      const data = await fetchHistory(userId);
       setHistory(data);
     } catch (err) {
       console.log("Failed to fetch history", err);
@@ -39,23 +43,46 @@ export default function HistoryScreen() {
   };
 
   useEffect(() => {
-    fetchHistory();
+    fetchHistoryData();
 
-    // update history whenever the user signs in/out
     const { data: listener } = supabase.auth.onAuthStateChange(() => {
-      fetchHistory();
+      fetchHistoryData();
     });
     return () => listener?.subscription?.unsubscribe();
   }, []);
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchHistory();
+    fetchHistoryData();
   };
 
+  // Compute progress between first and latest session
+  const computeProgress = (historyData) => {
+    if (historyData.length < 2) return {};
+    const first = historyData[historyData.length - 1].user_skills;
+    const latest = historyData[0].user_skills;
+    const result = {};
+    SKILLS.forEach((skill) => {
+      if (first[skill] !== undefined && latest[skill] !== undefined) {
+        const delta = latest[skill] - first[skill];
+        result[skill] = delta;
+      }
+    });
+    return result;
+  };
+
+  const progressData = computeProgress(history);
+
+  // Get last 5 sessions for skill trend chart
+  const getLast5Sessions = () => {
+    return history.slice(0, 5).reverse();
+  };
+
+  const last5Sessions = getLast5Sessions();
+
   return (
-    <ScrollView 
-      style={styles.container} 
+    <ScrollView
+      style={styles.container}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -64,19 +91,30 @@ export default function HistoryScreen() {
       {/* Title */}
       <Text style={styles.title}>Training History</Text>
 
-      {/* Progress Snapshot */}
-      <View style={styles.snapshotRow}>
-        <ProgressCard label="Shooting" value="+6%" trend="↑" />
-        <ProgressCard label="Dribbling" value="-0.4s" trend="↓" />
-        <ProgressCard label="Passing" value="+1%" trend="→" />
-      </View>
+      {/* Progress Snapshot - Dynamic */}
+      {history.length > 0 && (
+        <View style={styles.snapshotRow}>
+          {SKILLS.slice(0, 3).map((skill) => {
+            const delta = progressData[skill] || 0;
+            const trend = delta > 0 ? "↑" : delta < 0 ? "↓" : "→";
+            return (
+              <ProgressCard
+                key={skill}
+                label={SKILL_DISPLAY[skill]}
+                value={delta >= 0 ? `+${delta.toFixed(1)}` : delta.toFixed(1)}
+                trend={trend}
+              />
+            );
+          })}
+        </View>
+      )}
 
-      {/* Filters */}
+      {/* Filters - All 5 Skills */}
       <View style={styles.filterRow}>
-        {["Shooting", "Dribbling", "Passing"].map(skill => (
+        {SKILLS.map((skill) => (
           <FilterButton
             key={skill}
-            label={skill}
+            label={SKILL_DISPLAY[skill]}
             active={selectedSkill === skill}
             onPress={() => setSelectedSkill(skill)}
           />
@@ -84,7 +122,7 @@ export default function HistoryScreen() {
       </View>
 
       <View style={styles.filterRow}>
-        {["Week", "Month", "All"].map(range => (
+        {["Week", "Month", "All"].map((range) => (
           <FilterButton
             key={range}
             label={range}
@@ -94,22 +132,60 @@ export default function HistoryScreen() {
         ))}
       </View>
 
-      {/* Trend Graph Placeholder */}
-      <View style={styles.graphCard}>
-        <Text style={styles.cardTitle}>{selectedSkill} Trend</Text>
-        <View style={styles.graphPlaceholder}>
-          <Text style={styles.graphText}>Trend Graph</Text>
+      {/* Skill Trend Chart - Real Bar Chart for Last 5 Sessions */}
+      {last5Sessions.length > 0 && (
+        <View style={styles.graphCard}>
+          <Text style={styles.cardTitle}>{SKILL_DISPLAY[selectedSkill]} Trend</Text>
+          <View style={styles.chartContainer}>
+            <View style={styles.yAxisContainer}>
+              <Text style={styles.yAxisLabel}>10</Text>
+              <Text style={styles.yAxisLabel}>5</Text>
+              <Text style={styles.yAxisLabel}>1</Text>
+            </View>
+            <View style={styles.barsContainer}>
+              {last5Sessions.map((session, index) => {
+                const skillValue = session.user_skills[selectedSkill] || 0;
+                const barHeight = (skillValue / 10) * 120; // 120px max height
+
+                return (
+                  <View key={index} style={styles.barColumn}>
+                    <View style={styles.barWrapper}>
+                      <View
+                        style={[
+                          styles.bar,
+                          { height: barHeight },
+                        ]}
+                      />
+                    </View>
+                    <Text style={styles.barLabel}>
+                      {new Date(session.timestamp).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
         </View>
-      </View>
+      )}
 
       {/* Insight Card */}
-      <View style={styles.insightCard}>
-        <Text style={styles.insightTitle}>Insight</Text>
-        <Text style={styles.insightText}>
-          Your {selectedSkill.toLowerCase()} performance is improving, but
-          consistency drops under fatigue.
-        </Text>
-      </View>
+      {history.length > 0 && (
+        <View style={styles.insightCard}>
+          <Text style={styles.insightTitle}>Insight</Text>
+          <Text style={styles.insightText}>
+            Your {SKILL_DISPLAY[selectedSkill].toLowerCase()} shows{" "}
+            {progressData[selectedSkill] > 0
+              ? "improvement"
+              : progressData[selectedSkill] < 0
+              ? "a slight decrease"
+              : "stability"}{" "}
+            over your training sessions.
+          </Text>
+        </View>
+      )}
 
       {/* Session Timeline */}
       <Text style={styles.sectionTitle}>Past Sessions</Text>
@@ -121,7 +197,6 @@ export default function HistoryScreen() {
       ) : (
         history.map((session, index) => {
           const stats = session.drill_results
-            // drop any time entries that clearly shouldn't exist (e.g. shooting drills)
             .filter((dr) => {
               if (dr.metric === "time") {
                 return ["dribbling", "pace", "stamina"].includes(dr.skill);
@@ -136,7 +211,6 @@ export default function HistoryScreen() {
               if (dr.metric === "time") {
                 return `${label}: ${dr.actual}s`;
               }
-              // fallback
               return `${label} ${dr.metric}: ${dr.actual}/${dr.target}`;
             })
             .join(" • ");
@@ -172,15 +246,12 @@ function FilterButton({ label, active, onPress }) {
   return (
     <TouchableOpacity
       onPress={onPress}
-      style={[
-        styles.filterButton,
-        active && styles.filterButtonActive
-      ]}
+      style={[styles.filterButton, active && styles.filterButtonActive]}
     >
       <Text
         style={[
           styles.filterText,
-          active && styles.filterTextActive
+          active && styles.filterTextActive,
         ]}
       >
         {label}
@@ -205,98 +276,132 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
-    padding: 20
+    padding: 20,
   },
   title: {
     fontSize: 24,
     color: COLORS.text,
     fontWeight: "bold",
-    marginBottom: 16
+    marginBottom: 16,
   },
 
   snapshotRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 20
+    marginBottom: 20,
   },
   progressCard: {
     backgroundColor: COLORS.card,
     padding: 12,
     borderRadius: 12,
-    width: "31%"
+    width: "31%",
   },
   progressLabel: {
     color: COLORS.muted,
-    fontSize: 12
+    fontSize: 12,
   },
   progressValue: {
     color: COLORS.text,
     fontSize: 18,
     fontWeight: "bold",
-    marginTop: 6
+    marginTop: 6,
   },
 
   filterRow: {
     flexDirection: "row",
-    marginBottom: 12
+    marginBottom: 12,
+    flexWrap: "wrap",
   },
   filterButton: {
     paddingVertical: 8,
     paddingHorizontal: 14,
     backgroundColor: COLORS.card,
     borderRadius: 20,
-    marginRight: 8
+    marginRight: 8,
+    marginBottom: 8,
   },
   filterButtonActive: {
-    backgroundColor: COLORS.primary
+    backgroundColor: COLORS.primary,
   },
   filterText: {
     color: COLORS.text,
-    fontSize: 13
+    fontSize: 13,
   },
   filterTextActive: {
     color: "#000",
-    fontWeight: "bold"
+    fontWeight: "bold",
   },
 
   graphCard: {
     backgroundColor: COLORS.card,
     borderRadius: 16,
     padding: 16,
-    marginTop: 12
+    marginTop: 12,
   },
   cardTitle: {
     color: COLORS.text,
     fontSize: 16,
     fontWeight: "600",
-    marginBottom: 12
+    marginBottom: 16,
   },
-  graphPlaceholder: {
-    height: 140,
-    borderRadius: 12,
-    backgroundColor: COLORS.background,
+  chartContainer: {
+    flexDirection: "row",
+    height: 160,
+    alignItems: "flex-end",
+  },
+  yAxisContainer: {
+    width: 30,
+    justifyContent: "space-between",
+    paddingBottom: 8,
+  },
+  yAxisLabel: {
+    color: COLORS.muted,
+    fontSize: 11,
+    textAlign: "right",
+  },
+  barsContainer: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "space-around",
+    alignItems: "flex-end",
+    paddingLeft: 8,
+  },
+  barColumn: {
     alignItems: "center",
-    justifyContent: "center"
+    flex: 1,
   },
-  graphText: {
-    color: COLORS.muted
+  barWrapper: {
+    height: 120,
+    justifyContent: "flex-end",
+    alignItems: "center",
+    width: 30,
+  },
+  bar: {
+    width: 24,
+    backgroundColor: COLORS.primary,
+    borderRadius: 4,
+  },
+  barLabel: {
+    color: COLORS.muted,
+    fontSize: 10,
+    marginTop: 6,
   },
 
   insightCard: {
     backgroundColor: COLORS.primary,
     borderRadius: 16,
     padding: 16,
-    marginTop: 16
+    marginTop: 16,
   },
   insightTitle: {
     fontSize: 14,
     fontWeight: "bold",
     color: "#000",
-    marginBottom: 6
+    marginBottom: 6,
   },
   insightText: {
     color: "#000",
-    fontSize: 14
+    fontSize: 14,
   },
 
   sectionTitle: {
@@ -304,36 +409,35 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "600",
     marginTop: 24,
-    marginBottom: 12
+    marginBottom: 12,
   },
 
   sessionCard: {
     backgroundColor: COLORS.card,
     borderRadius: 14,
     padding: 14,
-    marginBottom: 10
+    marginBottom: 10,
   },
   sessionDate: {
     color: COLORS.muted,
-    fontSize: 12
+    fontSize: 12,
   },
   sessionFocus: {
     color: COLORS.text,
     fontSize: 15,
     fontWeight: "600",
-    marginTop: 4
+    marginTop: 4,
   },
   sessionStats: {
     color: COLORS.muted,
     fontSize: 13,
-    marginTop: 4
+    marginTop: 4,
   },
 
   noDataText: {
     color: COLORS.muted,
     fontSize: 16,
     textAlign: "center",
-    marginTop: 20
-  }
+    marginTop: 20,
+  },
 });
-
