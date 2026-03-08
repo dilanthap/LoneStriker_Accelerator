@@ -112,13 +112,22 @@ def update_attributes(
     for skill, ratios in ratios_by_skill.items():
         avg_ratio = sum(ratios) / len(ratios)
         weight = 0.2 / len(ratios)
-        delta = (avg_ratio - 1.0) * weight
 
-        # Only allow decrease if player has underperformed 3 sessions in a row
-        if delta < 0:
+        if avg_ratio >= 1.0:
+            # Above target — skill improves proportionally
+            delta = (avg_ratio - 1.0) * weight
+
+        elif avg_ratio < 0.80:
+            # Significant underperformance — only decrease after 3 consecutive
+            # bad sessions, matching the threshold in get_bad_streak_from_history
             streak = get_bad_streak_from_history(user_id, skill)
-            if streak < 3:
-                delta = 0.0
+            delta = (avg_ratio - 1.0) * weight if streak >= 3 else 0.0
+
+        else:
+            # Grace zone (0.80–0.99): slight underperformance, no change.
+            # This is now an explicit design decision rather than an accidental
+            # dead zone caused by mismatched thresholds.
+            delta = 0.0
 
         old_value = updated.get(skill, 1.0)
         new_value = _clamp(old_value + delta)
