@@ -27,6 +27,11 @@ export default function SettingsScreen() {
   // skill attributes come from context which persists them
   const { skills, setSkill } = useSkills();
 
+  const PREFS_KEY = "user_preferences";
+  const [ballControl, setBallControl] = useState(5);
+  const [weakFoot, setWeakFoot] = useState(5);
+  const [trainingFrequency, setTrainingFrequency] = useState(3);
+
   useEffect(() => {
     const fetchUser = async () => {
       const { data } = await supabase.auth.getUser();
@@ -44,6 +49,15 @@ export default function SettingsScreen() {
           const parsed = JSON.parse(savedProfile);
           if (parsed.name) setName(parsed.name);
           if (parsed.age) setAge(parsed.age);
+        }
+
+        // Load saved training preferences
+        const savedPrefs = await AsyncStorage.getItem(PREFS_KEY);
+        if (savedPrefs) {
+          const prefs = JSON.parse(savedPrefs);
+          if (prefs.ballControl) setBallControl(prefs.ballControl);
+          if (prefs.weakFoot) setWeakFoot(prefs.weakFoot);
+          if (prefs.trainingFrequency) setTrainingFrequency(prefs.trainingFrequency);
         }
       } catch (err) {
         console.log("Failed to load profile", err);
@@ -73,6 +87,10 @@ export default function SettingsScreen() {
     try {
       const profileData = { name: name.trim(), age: age.trim() };
       await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profileData));
+      await AsyncStorage.setItem(
+        PREFS_KEY,
+        JSON.stringify({ ballControl, weakFoot, trainingFrequency })
+      );
       Alert.alert("Saved", "Player profile updated successfully.");
     } catch (err) {
       console.log("Failed to save profile", err);
@@ -143,6 +161,45 @@ export default function SettingsScreen() {
             </View>
           );
         })}
+      </View>
+
+      {/* TRAINING PREFERENCES */}
+      <Text style={styles.sectionTitle}>Training Preferences</Text>
+      <View style={styles.prefInfoCard}>
+        <Text style={styles.prefInfoText}>
+          Ball Control and Weak Foot ratings refine your drill difficulty.
+          Training Frequency sets how many sessions are generated in your weekly plan.
+        </Text>
+      </View>
+
+      <NumberCounter
+        label="Ball Control"
+        value={ballControl}
+        onChange={(v) => setBallControl(v)}
+      />
+      <NumberCounter
+        label="Weak Foot"
+        value={weakFoot}
+        onChange={(v) => setWeakFoot(v)}
+      />
+
+      <View style={styles.counterRow}>
+        <Text style={styles.label}>Sessions / Week</Text>
+        <View style={styles.counterControls}>
+          <TouchableOpacity
+            style={styles.counterBtn}
+            onPress={() => setTrainingFrequency(Math.max(1, trainingFrequency - 1))}
+          >
+            <Text style={styles.counterText}>–</Text>
+          </TouchableOpacity>
+          <Text style={styles.counterValue}>{trainingFrequency}</Text>
+          <TouchableOpacity
+            style={styles.counterBtn}
+            onPress={() => setTrainingFrequency(Math.min(5, trainingFrequency + 1))}
+          >
+            <Text style={styles.counterText}>+</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* SKILL ATTRIBUTES */}
@@ -303,6 +360,18 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     textAlign: "right",
     fontWeight: "600",
+  },
+
+  prefInfoCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
+  },
+  prefInfoText: {
+    color: COLORS.muted,
+    fontSize: 13,
+    lineHeight: 20,
   },
 
   saveButton: {

@@ -67,6 +67,12 @@ export default function DashboardScreen({ navigation }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [sessionCount, setSessionCount] = useState(0);
+  const [activeSession, setActiveSession] = useState(0);
+  const [userPrefs, setUserPrefs] = useState({
+    ballControl: 5,
+    weakFoot: 5,
+    trainingFrequency: 3,
+  });
 
   // Load last generated plan from storage on mount
   useEffect(() => {
@@ -77,6 +83,23 @@ export default function DashboardScreen({ navigation }) {
       } catch (e) {
         console.log("Failed to load saved plan", e);
       }
+
+      // Load user training preferences
+      (async () => {
+        try {
+          const savedPrefs = await AsyncStorage.getItem("user_preferences");
+          if (savedPrefs) {
+            const prefs = JSON.parse(savedPrefs);
+            setUserPrefs({
+              ballControl: prefs.ballControl ?? 5,
+              weakFoot: prefs.weakFoot ?? 5,
+              trainingFrequency: prefs.trainingFrequency ?? 3,
+            });
+          }
+        } catch (e) {
+          // silently ignore — defaults will be used
+        }
+      })();
     })();
   }, []);
 
@@ -123,15 +146,19 @@ export default function DashboardScreen({ navigation }) {
   const handleGenerate = async () => {
     setLoading(true);
     setError(null);
-    console.log("sending skills to backend", skills);
     try {
-      // skills object is guaranteed to have numeric values
-      const data = await fetchTrainingPlan(skills);
-      console.log("received plan", data);
+      // Build full payload: 5 KNN skills + 3 extended profile fields.
+      const payload = {
+        ...skills,
+        ball_control: userPrefs.ballControl,
+        weak_foot_ability: userPrefs.weakFoot,
+        preferred_training_frequency: userPrefs.trainingFrequency,
+      };
+      const data = await fetchTrainingPlan(payload);
       setPlan(data);
-      setPlanSkills({ ...skills });  // ← snapshot skills at generation time
+      setPlanSkills({ ...skills });
+      setActiveSession(0); // always start on session 1 of the new plan
     } catch (e) {
-      console.log("generate plan error", e);
       setError(e.message || String(e));
     } finally {
       setLoading(false);
@@ -158,13 +185,16 @@ export default function DashboardScreen({ navigation }) {
 
   const defaultState = computeDefault();
 
-  // compute drills list depending on whether a plan exists
-  const drills = plan
-    ? Object.values(plan.nextSession || {}).flat()
-    : defaultState.drills;
+  // Get drills for the currently selected session from the weekly plan.
+  // Falls back to defaultState drills when no plan exists.
+  const weeklyPlan = plan?.weeklyPlan ?? [];
+  const currentSessionDrills = weeklyPlan[activeSession]
+    ? Object.values(weeklyPlan[activeSession]).flat()
+    : [];
+  const drills = plan ? currentSessionDrills : defaultState.drills;
 
   const focusName = plan ? plan.focus : defaultState.name;
-  const focusSub = plan ? plan.subtext : defaultState.sub;
+  const focusSub  = plan ? plan.subtext : defaultState.sub;
 
 return (
   <View style={styles.container}>
@@ -185,9 +215,11 @@ return (
       )}
 
       {/* Header */}
-      <Text style={styles.headerTitle}>Today’s Training</Text>
+      <Text style={styles.headerTitle}>This Week's Plan</Text>
       <Text style={styles.subHeader}>
-        {sessionCount > 0 ? `Session ${sessionCount + 1}` : "First Session"}
+        {sessionCount > 0
+          ? `Total Sessions Completed: ${sessionCount}`
+          : "No sessions completed yet"}
       </Text>
 
       {/* Primary Focus Card */}
@@ -224,7 +256,12 @@ return (
           style={[styles.startButtonInline, !plan && styles.startButtonDisabled]}
           onPress={() => {
             if (plan) {
-              navigation.navigate("LogTraining", { plan });
+              // Pass the plan with the selected session's drills as nextSession.
+              const sessionPlan = {
+                ...plan,
+                nextSession: weeklyPlan[activeSession] ?? plan.nextSession,
+              };
+              navigation.navigate("LogTraining", { plan: sessionPlan });
             } else {
               alert("Please generate a training plan first.");
             }
@@ -234,8 +271,36 @@ return (
           <Text style={styles.startButtonText}>Start Training</Text>
         </TouchableOpacity>
       </View>
-      {/* Today’s Drills */}
-      <Text style={styles.sectionTitle}>Today’s Drills</Text>
+      {/* Weekly Session Tabs — shown only when a plan exists */}
+      {plan && weeklyPlan.length > 1 && (
+        <View style={styles.sessionTabsRow}>
+          {weeklyPlan.map((_, idx) => (
+            <TouchableOpacity
+              key={idx}
+              style={[
+                styles.sessionTab,
+                activeSession === idx && styles.sessionTabActive,
+              ]}
+              onPress={() => setActiveSession(idx)}
+            >
+              <Text
+                style={[
+                  styles.sessionTabText,
+                  activeSession === idx && styles.sessionTabTextActive,
+                ]}
+              >
+                {`S${idx + 1}`}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      <Text style={styles.sectionTitle}>
+        {plan
+          ? `Session ${activeSession + 1} Drills`
+          : "Today's Drills"}
+      </Text>
       {!plan ? (
         <View style={styles.quoteCard}>
           <Text style={styles.quoteText}>
@@ -397,6 +462,32 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     textAlign: "center",
     fontStyle: "italic"
+  },
+
+  sessionTabsRow: {
+    flexDirection: "row",
+    marginBottom: 14,
+    gap: 8,
+  },
+  sessionTab: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border ?? "#2A2A2A",
+  },
+  sessionTabActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  sessionTabText: {
+    color: COLORS.muted ?? "#AAAAAA",
+    fontWeight: "600",
+    fontSize: 13,
+  },
+  sessionTabTextActive: {
+    color: "#FFFFFF",
   },
 
   skillRow: {

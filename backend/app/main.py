@@ -15,7 +15,7 @@ import pandas as pd
 # `app.main` (when running from the backend directory) or
 # `backend.app.main` (when running from the workspace root).
 from app.models import PlayerInput, LogSessionRequest, LogSessionResponse
-from app.recommendation import generate_daily_training_plan
+from app.recommendation import generate_daily_training_plan, generate_weekly_plan
 from app.training import update_attributes, record_session, TRAINING_LOGS, supabase_client
 
 app = FastAPI()
@@ -65,28 +65,45 @@ def _build_insight(user_skills: dict, weakness: str) -> str:
 
 @app.post("/recommend")
 def recommend_training_plan(player: PlayerInput):
-    # Convert Pydantic model to dict (ratings are 1-10)
-    user_skills = player.model_dump()
+    # Extract only the 5 core KNN skills for model inference.
+    # ball_control, weak_foot_ability, and preferred_training_frequency are
+    # extended profile fields and are intentionally excluded from the ML model.
+    knn_skills = {
+        "shooting": player.shooting,
+        "passing": player.passing,
+        "dribbling": player.dribbling,
+        "pace": player.pace,
+        "stamina": player.stamina,
+    }
 
-    # Create DataFrame with 1-10 user ratings (matching training data distribution)
-    user_df = pd.DataFrame([user_skills])[SKILLS]
+    # Create DataFrame with the 5 KNN skill ratings only (1–10 scale).
+    user_df = pd.DataFrame([knn_skills])[SKILLS]
 
-    # Predict weakness
+    # Predict weakness using the KNN model.
     predicted_weakness = knn_model.predict(user_df)[0]
-    
-    # Get confidence scores for each skill class
+
+    # Confidence scores for each skill class.
     proba = knn_model.predict_proba(user_df)[0]
     class_labels = knn_model.classes_.tolist()
-    confidence_scores = {label: round(float(prob), 2) for label, prob in zip(class_labels, proba)}
+    confidence_scores = {
+        label: round(float(prob), 2)
+        for label, prob in zip(class_labels, proba)
+    }
 
-    # Generate daily training plan
-    training_plan = generate_daily_training_plan(predicted_weakness, user_skills)
+    # Generate a weekly plan: N sessions based on preferred_training_frequency.
+    # Each session is a dict of { skill: [drill, ...] }.
+    weekly_sessions = generate_weekly_plan(
+        predicted_weakness,
+        knn_skills,
+        frequency=player.preferred_training_frequency,
+        ball_control=player.ball_control,
+        weak_foot_ability=player.weak_foot_ability,
+    )
 
-    # Build skill snapshot for frontend (use 1-10 values)
+    # Build skill snapshot for frontend.
     skills_snapshot = []
     for skill in SKILLS:
-        value = user_skills.get(skill, 0)
-
+        value = knn_skills.get(skill, 0)
         if value >= 7:
             status = "Strong"
             trend = "↑"
@@ -96,14 +113,12 @@ def recommend_training_plan(player: PlayerInput):
         else:
             status = "Limiting"
             trend = "↓"
-
         skills_snapshot.append({
             "name": skill.capitalize(),
             "status": status,
             "trend": trend,
         })
 
-    # Build frontend-friendly response
     return {
         "focus": predicted_weakness.capitalize(),
         "subtext": f"Improving {predicted_weakness} will unlock overall attacking performance.",
@@ -112,8 +127,11 @@ def recommend_training_plan(player: PlayerInput):
             f"Your lowest performing area is {predicted_weakness}.",
             "Stronger complementary skills will accelerate development.",
         ],
-        "nextSession": training_plan,
-        "confidence": _build_insight(user_skills, predicted_weakness),
+        # weeklyPlan: array of N session dicts, one per training day this week.
+        "weeklyPlan": weekly_sessions,
+        # nextSession: first session kept for backward compatibility with LogTrainingScreen.
+        "nextSession": weekly_sessions[0] if weekly_sessions else {},
+        "confidence": _build_insight(knn_skills, predicted_weakness),
         "confidence_scores": confidence_scores,
     }
 

@@ -23,13 +23,15 @@ const fetchWithTimeout = (url, options = {}, timeoutMs = 10000) => {
 };
 
 /**
- * fetchTrainingPlan - POST a skills object to get personalized training plan.
+ * fetchTrainingPlan - POST the full player profile to get a personalised weekly plan.
+ * payload should contain: shooting, passing, dribbling, pace, stamina,
+ * ball_control, weak_foot_ability, preferred_training_frequency
  */
-export const fetchTrainingPlan = async (skills) => {
+export const fetchTrainingPlan = async (payload) => {
   const res = await fetchWithTimeout(`${API_BASE}/recommend`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(skills),
+    body: JSON.stringify(payload),
   });
   if (!res.ok) {
     const text = await res.text();
