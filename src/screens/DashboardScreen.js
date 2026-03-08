@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -7,11 +7,13 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { COLORS } from "../theme/colors";
 
 import { useSkills } from "../context/SkillContext";
 import { fetchTrainingPlan, fetchHistory } from "../lib/api";
 import { supabase } from "../lib/supabase";
+import { useFocusEffect } from "@react-navigation/native";
 
 // default mappings used when there is no plan
 const DEFAULT_FOCUS_SUB = {
@@ -50,6 +52,8 @@ const DEFAULT_DRILLS = {
   ],
 };
 
+const PLAN_STORAGE_KEY = "last_training_plan";
+
 function statusText(value) {
   if (value <= 3) return "Weak";
   if (value <= 6) return "Improving";
@@ -63,21 +67,41 @@ export default function DashboardScreen({ navigation }) {
   const [error, setError] = useState(null);
   const [sessionCount, setSessionCount] = useState(0);
 
-  // Fetch session count on mount
+  // Load last generated plan from storage on mount
   useEffect(() => {
-    const fetchSessionCount = async () => {
+    (async () => {
       try {
-        const { data: userData } = await supabase.auth.getUser();
-        const userId = userData?.user?.id;
-        const data = await fetchHistory(userId);
-        setSessionCount(Array.isArray(data) ? data.length : 0);
-      } catch (err) {
-        console.log("Failed to fetch session count", err);
+        const saved = await AsyncStorage.getItem(PLAN_STORAGE_KEY);
+        if (saved) setPlan(JSON.parse(saved));
+      } catch (e) {
+        console.log("Failed to load saved plan", e);
       }
-    };
-
-    fetchSessionCount();
+    })();
   }, []);
+
+  // Re-fetch session count every time this screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      const fetchSessionCount = async () => {
+        try {
+          const { data: userData } = await supabase.auth.getUser();
+          const userId = userData?.user?.id;
+          const data = await fetchHistory(userId);
+          setSessionCount(Array.isArray(data) ? data.length : 0);
+        } catch (err) {
+          console.log("Failed to fetch session count", err);
+        }
+      };
+      fetchSessionCount();
+    }, [])
+  );
+
+  useEffect(() => {
+    if (!plan) return;
+    AsyncStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(plan)).catch((e) =>
+      console.log("Failed to save plan", e)
+    );
+  }, [plan]);
 
   const handleGenerate = async () => {
     setLoading(true);

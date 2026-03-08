@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { supabase } from "../lib/supabase";
+import { fetchHistory } from "../lib/api";
 
 // persistent storage key
 const STORAGE_KEY = "user_skills";
@@ -33,7 +35,7 @@ function normalize(obj) {
 export const SkillProvider = ({ children }) => {
   const [skills, rawSetSkills] = useState(defaultSkills);
 
-  // load on mount
+  // Load skills on mount: try AsyncStorage first, fall back to latest session
   useEffect(() => {
     (async () => {
       try {
@@ -41,6 +43,21 @@ export const SkillProvider = ({ children }) => {
         if (json) {
           const parsed = JSON.parse(json);
           setSkills(normalize(parsed));
+          return; // local data found — no need to fetch from backend
+        }
+
+        // No local data — try to restore from most recent Supabase session
+        const { data: userData } = await supabase.auth.getUser();
+        const userId = userData?.user?.id;
+        if (!userId) return;
+
+        const history = await fetchHistory(userId);
+        if (Array.isArray(history) && history.length > 0) {
+          // history is ordered newest first
+          const latestSkills = history[0].user_skills;
+          if (latestSkills) {
+            setSkills(normalize(latestSkills));
+          }
         }
       } catch (e) {
         console.log("[SkillContext] failed to load skills", e);

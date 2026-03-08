@@ -1,11 +1,11 @@
 from pydantic import BaseModel, Field
 
 class PlayerInput(BaseModel):
-    shooting: int = Field(..., ge=0, le=10)
-    passing: int = Field(..., ge=0, le=10)
-    dribbling: int = Field(..., ge=0, le=10)
-    pace: int = Field(..., ge=0, le=10)
-    stamina: int = Field(..., ge=0, le=10)
+    shooting: int = Field(..., ge=1, le=10)
+    passing: int = Field(..., ge=1, le=10)
+    dribbling: int = Field(..., ge=1, le=10)
+    pace: int = Field(..., ge=1, le=10)
+    stamina: int = Field(..., ge=1, le=10)
 
 class RecommendationResponse(BaseModel):
     predicted_weakness: str
@@ -31,6 +31,7 @@ class LogSessionRequest(BaseModel):
     user_id: str | None = None
     user_skills: PlayerInput
     drill_results: list[DrillResult]
+    focus_skill: str | None = None      # the KNN-predicted weakness for this session
 
 
 class LogSessionResponse(BaseModel):

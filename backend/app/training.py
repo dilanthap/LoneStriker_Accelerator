@@ -137,12 +137,16 @@ def update_attributes(
 
 
 def record_session(
-    user_id: str, user_skills: Dict[str, float], drill_results: List[DrillResult]
+    user_id: str,
+    user_skills: Dict[str, float],
+    drill_results: List[DrillResult],
+    focus_skill: Optional[str] = None,
 ) -> None:
     entry = {
         "timestamp": datetime.utcnow().isoformat() + "Z",
         "user_skills": user_skills.copy(),
         "drill_results": [dr.model_dump() for dr in drill_results],
+        "focus_skill": focus_skill,
     }
     
     # Try to persist to Supabase if available
@@ -152,6 +156,7 @@ def record_session(
                 "user_id": user_id,
                 "user_skills": user_skills,
                 "drill_results": [dr.model_dump() for dr in drill_results],
+                "focus_skill": focus_skill,
             }).execute()
         except Exception as e:
             print(f"[WARNING] Failed to write to Supabase: {e}")

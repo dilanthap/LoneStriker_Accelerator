@@ -7,6 +7,7 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
 import { COLORS } from "../theme/colors";
 import { useSkills } from "../context/SkillContext";
@@ -99,6 +100,52 @@ export default function LogTrainingScreen({ navigation, route }) {
   const { plan } = route.params || {};
   const { skills, setSkills } = useSkills();
 
+  // ALL hooks must come before any conditional return
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const submittedRef = React.useRef(false);   // double-submit guard (fix 5c)
+
+  // Map skill types to their input fields
+  const getFieldsForSkill = (skill) => {
+    const fieldMap = {
+      shooting: ["shotsTaken", "shotsOnTarget"],
+      passing: ["passesAttempted", "passesCompleted"],
+      dribbling: ["timeSeconds"],
+      pace: ["timeSeconds"],
+      stamina: ["timeSeconds"],
+    };
+    return fieldMap[skill] || [];
+  };
+
+  // Derive drills from plan — safe even if plan is null/undefined
+  const drills = [];
+  if (plan?.nextSession) {
+    Object.keys(plan.nextSession).forEach((skill) => {
+      plan.nextSession[skill].forEach((drill) => {
+        drills.push({ ...drill, skill });
+      });
+    });
+  }
+
+  // Initialise results array once when drills are known
+  // useEffect keeps results in sync if drills ever changes length
+  useEffect(() => {
+    if (drills.length > 0 && results.length === 0) {
+      setResults(
+        drills.map(() => ({
+          shotsTaken: "",
+          shotsOnTarget: "",
+          passesAttempted: "",
+          passesCompleted: "",
+          timeSeconds: "",
+        }))
+      );
+    }
+  }, [drills.length]);
+
+  // Now safe to do conditional returns — all hooks are already called above
   if (!plan) {
     return (
       <View style={styles.container}>
@@ -112,14 +159,6 @@ export default function LogTrainingScreen({ navigation, route }) {
       </View>
     );
   }
-
-  // Flatten drills from plan.nextSession, keeping skill and full drill data
-  const drills = [];
-  Object.keys(plan.nextSession || {}).forEach(skill => {
-    plan.nextSession[skill].forEach(drill => {
-      drills.push({ ...drill, skill });
-    });
-  });
 
   if (drills.length === 0) {
     return (
@@ -135,38 +174,8 @@ export default function LogTrainingScreen({ navigation, route }) {
     );
   }
 
-  // Map skill types to their input fields
-  const getFieldsForSkill = (skill) => {
-    const fieldMap = {
-      shooting: ["shotsTaken", "shotsOnTarget"],
-      passing: ["passesAttempted", "passesCompleted"],
-      dribbling: ["timeSeconds"],
-      pace: ["timeSeconds"],
-      stamina: ["timeSeconds"],
-    };
-    return fieldMap[skill] || [];
-  };
-
-  // Initialize results with only relevant fields; timeSeconds starts blank so
-  // we can tell when it truly applies.
-  const initializeResults = () => {
-    return drills.map((drill) => {
-      const result = {
-        shotsTaken: "",
-        shotsOnTarget: "",
-        passesAttempted: "",
-        passesCompleted: "",
-        timeSeconds: "", // empty string means "not recorded"
-      };
-      return result;
-    });
-  };
-
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [results, setResults] = useState(initializeResults());
-
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  // Guard against results not yet initialised
+  if (results.length === 0) return null;
 
   const currentDrill = drills[currentIndex];
   const currentResult = results[currentIndex];
@@ -252,6 +261,9 @@ export default function LogTrainingScreen({ navigation, route }) {
   };
 
   const handleFinish = async () => {
+    if (submittedRef.current) return;   // prevent double submission
+    submittedRef.current = true;
+
     setLoading(true);
     setError(null);
 
@@ -312,6 +324,7 @@ export default function LogTrainingScreen({ navigation, route }) {
           Object.entries(skills).map(([k, v]) => [k, Math.round(v)])
         ),
         drill_results,
+        focus_skill: plan?.focus?.toLowerCase() || null,
       };
 
       const data = await logSession(payload);
@@ -347,7 +360,11 @@ export default function LogTrainingScreen({ navigation, route }) {
   );
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.scrollContainer}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.title}>{currentDrill.name}</Text>
       <Text style={styles.description}>{currentDrill.description}</Text>
       <Text style={styles.instructions}>{currentDrill.instructions}</Text>
@@ -422,15 +439,18 @@ export default function LogTrainingScreen({ navigation, route }) {
           )}
         </TouchableOpacity>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  scrollContainer: {
     flex: 1,
     backgroundColor: COLORS.background,
+  },
+  container: {
     padding: 20,
+    flexGrow: 1,
   },
   title: {
     fontSize: 24,

@@ -41,6 +41,28 @@ knn_model = joblib.load(os.path.join(MODEL_DIR, "striker_knn_model.pkl"))
 SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina"]
 
 
+def _build_insight(user_skills: dict, weakness: str) -> str:
+    """Generate a human-readable insight based on actual skill values."""
+    strongest = max(user_skills, key=user_skills.get)
+    strongest_val = user_skills[strongest]
+    weakness_val = user_skills.get(weakness, 1)
+    if strongest_val >= 8:
+        return (
+            f"Your {strongest} is your strongest asset at {strongest_val}/10. "
+            f"Focusing on {weakness} ({weakness_val}/10) will unlock your full potential."
+        )
+    elif weakness_val <= 3:
+        return (
+            f"Your {weakness} is significantly limiting your overall performance at "
+            f"{weakness_val}/10. Prioritise it in every session."
+        )
+    else:
+        return (
+            f"You are developing well. Target {weakness} ({weakness_val}/10) "
+            f"to reach the next level."
+        )
+
+
 @app.post("/recommend")
 def recommend_training_plan(player: PlayerInput):
     # Convert Pydantic model to dict (ratings are 1-10)
@@ -91,24 +113,32 @@ def recommend_training_plan(player: PlayerInput):
             "Stronger complementary skills will accelerate development.",
         ],
         "nextSession": training_plan,
-        "confidence": "Your stronger attributes are stable — no regression detected.",
+        "confidence": _build_insight(user_skills, predicted_weakness),
         "confidence_scores": confidence_scores,
     }
 
 
 @app.post("/log-session", response_model=LogSessionResponse)
 def log_session(session: LogSessionRequest):
-    # store user history / drill results
     user_id = session.user_id or "anonymous"
-    record_session(user_id, session.user_skills.model_dump(), session.drill_results)
 
+    # Compute attribute changes BEFORE recording, so bad-streak query
+    # does not count the current session against itself.
     updated, changes, insights = update_attributes(
         session.user_skills.model_dump(),
         session.drill_results,
         user_id=user_id,
     )
 
-    insight_text = " ".join(insights) if insights else "no meaningful change."
+    # Persist after computing changes
+    record_session(
+        user_id,
+        session.user_skills.model_dump(),
+        session.drill_results,
+        focus_skill=session.focus_skill,
+    )
+
+    insight_text = " ".join(insights) if insights else "No meaningful change."
 
     return {
         "updated_attributes": updated,

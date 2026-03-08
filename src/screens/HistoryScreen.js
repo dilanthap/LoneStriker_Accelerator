@@ -114,7 +114,7 @@ export default function HistoryScreen() {
       {/* Progress Snapshot - Dynamic */}
       {filteredHistory.length > 0 && (
         <View style={styles.snapshotRow}>
-          {SKILLS.slice(0, 3).map((skill) => {
+          {SKILLS.map((skill) => {
             const delta = progressData[skill] || 0;
             const trend = delta > 0 ? "↑" : delta < 0 ? "↓" : "→";
             return (
@@ -235,20 +235,19 @@ export default function HistoryScreen() {
             })
             .join(" • ");
 
+          const focusLabel = session.focus_skill
+            ? `${session.focus_skill.charAt(0).toUpperCase() + session.focus_skill.slice(1)} Focus`
+            : "Training Session";
+
           return (
             <SessionCard
               key={index}
               date={new Date(session.timestamp).toLocaleDateString()}
-              focus={`Training Session`}
+              focus={focusLabel}
               stats={stats}
             />
           );
         })
-      )}
-      {filteredHistory.length === 0 && !loading && (
-        <Text style={styles.noDataText}>
-          No sessions found for the selected time range.
-        </Text>
       )}
     </ScrollView>
   );
@@ -319,7 +318,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.card,
     padding: 12,
     borderRadius: 12,
-    width: "31%",
+    width: "18%",
   },
   progressLabel: {
     color: COLORS.muted,

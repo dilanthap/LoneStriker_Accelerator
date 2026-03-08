@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Alert,
   ScrollView,
+  TextInput,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { COLORS } from "../theme/colors";
@@ -18,9 +19,8 @@ export default function SettingsScreen() {
   const [userEmail, setUserEmail] = useState(null);
 
   // Player profile state
-  const [age, setAge] = useState(18);
-  const [dominantFoot, setDominantFoot] = useState("right");
-  const [position, setPosition] = useState("ST");
+  const [name, setName] = useState("");
+  const [age, setAge] = useState("");
 
   const PROFILE_KEY = "user_profile";
 
@@ -42,9 +42,8 @@ export default function SettingsScreen() {
         const savedProfile = await AsyncStorage.getItem(PROFILE_KEY);
         if (savedProfile) {
           const parsed = JSON.parse(savedProfile);
+          if (parsed.name) setName(parsed.name);
           if (parsed.age) setAge(parsed.age);
-          if (parsed.dominantFoot) setDominantFoot(parsed.dominantFoot);
-          if (parsed.position) setPosition(parsed.position);
         }
       } catch (err) {
         console.log("Failed to load profile", err);
@@ -60,7 +59,7 @@ export default function SettingsScreen() {
 
   const handleSaveProfile = async () => {
     try {
-      const profileData = { age, dominantFoot, position };
+      const profileData = { name: name.trim(), age: age.trim() };
       await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profileData));
       Alert.alert("Saved", "Player profile updated successfully.");
     } catch (err) {
@@ -88,41 +87,24 @@ export default function SettingsScreen() {
       {/* PLAYER PROFILE */}
       <Text style={styles.sectionTitle}>Player Profile</Text>
 
+      <Text style={styles.label}>Name</Text>
+      <TextInput
+        style={styles.textInput}
+        value={name}
+        onChangeText={setName}
+        placeholder="Enter your name"
+        placeholderTextColor="#999"
+      />
+
       <Text style={styles.label}>Age</Text>
-      <View style={styles.row}>
-        {[14, 18, 25].map((value) => (
-          <OptionButton
-            key={value}
-            label={value.toString()}
-            selected={age === value}
-            onPress={() => setAge(value)}
-          />
-        ))}
-      </View>
-
-      <Text style={styles.label}>Dominant Foot</Text>
-      <View style={styles.row}>
-        {["left", "right", "both"].map((foot) => (
-          <OptionButton
-            key={foot}
-            label={foot}
-            selected={dominantFoot === foot}
-            onPress={() => setDominantFoot(foot)}
-          />
-        ))}
-      </View>
-
-      <Text style={styles.label}>Position</Text>
-      <View style={styles.row}>
-        {["ST", "CF", "WINGER"].map((pos) => (
-          <OptionButton
-            key={pos}
-            label={pos}
-            selected={position === pos}
-            onPress={() => setPosition(pos)}
-          />
-        ))}
-      </View>
+      <TextInput
+        style={styles.textInput}
+        value={age}
+        onChangeText={setAge}
+        placeholder="Enter your age"
+        placeholderTextColor="#999"
+        keyboardType="numeric"
+      />
 
       {/* Skill Overview — visual read-only summary above the counters */}
       <Text style={styles.sectionTitle}>Skill Overview</Text>
@@ -217,27 +199,6 @@ function NumberCounter({ label, value, onChange }) {
   );
 }
 
-function OptionButton({ label, selected, onPress }) {
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[
-        styles.option,
-        selected && styles.optionSelected,
-      ]}
-    >
-      <Text
-        style={[
-          styles.optionText,
-          selected && styles.optionTextSelected,
-        ]}
-      >
-        {label.toUpperCase()}
-      </Text>
-    </TouchableOpacity>
-  );
-}
-
 /* ---------- STYLES ---------- */
 
 const styles = StyleSheet.create({
@@ -266,32 +227,6 @@ const styles = StyleSheet.create({
   label: {
     color: COLORS.textSecondary,
     marginBottom: 6,
-  },
-  row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginBottom: 10,
-  },
-  option: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginRight: 8,
-    marginBottom: 8,
-  },
-  optionSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  optionText: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-  },
-  optionTextSelected: {
-    color: "#fff",
-    fontWeight: "600",
   },
 
   /* counters used for skill attribute inputs */
@@ -379,6 +314,15 @@ const styles = StyleSheet.create({
     color: "#fff",
     textAlign: "center",
     fontWeight: "600",
+  },
+  textInput: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 8,
+    padding: 12,
+    color: COLORS.text,
+    marginBottom: 15,
   },
 });
 

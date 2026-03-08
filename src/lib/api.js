@@ -12,10 +12,21 @@
 export const API_BASE = "http://192.168.18.59:8000";  // adjust as needed
 
 /**
+ * fetchWithTimeout — wraps fetch with a 10-second abort timeout.
+ */
+const fetchWithTimeout = (url, options = {}, timeoutMs = 10000) => {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() =>
+    clearTimeout(id)
+  );
+};
+
+/**
  * fetchTrainingPlan - POST a skills object to get personalized training plan.
  */
 export const fetchTrainingPlan = async (skills) => {
-  const res = await fetch(`${API_BASE}/recommend`, {
+  const res = await fetchWithTimeout(`${API_BASE}/recommend`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(skills),
@@ -31,7 +42,7 @@ export const fetchTrainingPlan = async (skills) => {
  * logSession - POST completed training session with drill results and updated skills.
  */
 export const logSession = async (payload) => {
-  const res = await fetch(`${API_BASE}/log-session`, {
+  const res = await fetchWithTimeout(`${API_BASE}/log-session`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -50,7 +61,7 @@ export const fetchHistory = async (userId) => {
   const url = userId
     ? `${API_BASE}/history?user_id=${encodeURIComponent(userId)}`
     : `${API_BASE}/history`;
-  const res = await fetch(url);
+  const res = await fetchWithTimeout(url);
   if (!res.ok) throw new Error(`History fetch failed: ${res.status}`);
   return res.json();
 };

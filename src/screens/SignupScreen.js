@@ -5,6 +5,7 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
+  Alert,
 } from "react-native";
 
 import { supabase } from "../lib/supabase";
@@ -13,26 +14,27 @@ import { COLORS } from "../theme/colors";
 export default function SignupScreen({ navigation }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleSignup = async () => {
-  console.log("SIGNUP BUTTON PRESSED");
-
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-  });
-
-  if (error) {
-    console.log("SIGNUP ERROR:", error.message);
-    return;
-  }
-
-  if (!data.session) {
-    alert("Check your email to confirm your account.");
-  }
-
-  console.log("SIGNUP SUCCESS");
-};
+    if (loading) return;
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (error) {
+        Alert.alert("Sign Up Failed", error.message);
+        return;
+      }
+      if (!data.session) {
+        Alert.alert(
+          "Check Your Email",
+          "We sent a confirmation link. Please verify your email before logging in."
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
 
   return (
@@ -57,8 +59,12 @@ export default function SignupScreen({ navigation }) {
         onChangeText={setPassword}
       />
 
-      <TouchableOpacity style={styles.button} onPress={handleSignup}>
-        <Text style={styles.buttonText}>Create Account</Text>
+      <TouchableOpacity
+        style={[styles.button, loading && { opacity: 0.6 }]}
+        onPress={handleSignup}
+        disabled={loading}
+      >
+        <Text style={styles.buttonText}>{loading ? "Creating account..." : "Create Account"}</Text>
       </TouchableOpacity>
 
       <TouchableOpacity onPress={() => navigation.navigate("Login")}>
