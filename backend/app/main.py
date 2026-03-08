@@ -66,7 +66,7 @@ def _build_insight(user_skills: dict, weakness: str) -> str:
 @app.post("/recommend")
 def recommend_training_plan(player: PlayerInput):
     # Convert Pydantic model to dict (ratings are 1-10)
-    user_skills = player.dict()
+    user_skills = player.model_dump()
 
     # Create DataFrame with 1-10 user ratings (matching training data distribution)
     user_df = pd.DataFrame([user_skills])[SKILLS]

@@ -63,6 +63,7 @@ function statusText(value) {
 export default function DashboardScreen({ navigation }) {
   const { skills } = useSkills();
   const [plan, setPlan] = useState(null);
+  const [planSkills, setPlanSkills] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [sessionCount, setSessionCount] = useState(0);
@@ -96,6 +97,22 @@ export default function DashboardScreen({ navigation }) {
     }, [])
   );
 
+  // Invalidate cached plan if the user has updated their skill ratings
+  // in Settings since the plan was generated.
+  useFocusEffect(
+    useCallback(() => {
+      if (!planSkills) return;
+      const drifted = Object.keys(skills).some(
+        (k) => skills[k] !== planSkills[k]
+      );
+      if (drifted) {
+        setPlan(null);
+        setPlanSkills(null);
+        AsyncStorage.removeItem(PLAN_STORAGE_KEY).catch(() => {});
+      }
+    }, [skills, planSkills])
+  );
+
   useEffect(() => {
     if (!plan) return;
     AsyncStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(plan)).catch((e) =>
@@ -112,6 +129,7 @@ export default function DashboardScreen({ navigation }) {
       const data = await fetchTrainingPlan(skills);
       console.log("received plan", data);
       setPlan(data);
+      setPlanSkills({ ...skills });  // ← snapshot skills at generation time
     } catch (e) {
       console.log("generate plan error", e);
       setError(e.message || String(e));
@@ -218,13 +236,21 @@ return (
       </View>
       {/* Today’s Drills */}
       <Text style={styles.sectionTitle}>Today’s Drills</Text>
-      {drills.map((d, idx) => (
-        <View key={idx} style={styles.drillCard}>
-          <Text style={styles.drillTitle}>
-            {d.name || d} {d.difficulty ? `(${d.difficulty})` : ''}
+      {!plan ? (
+        <View style={styles.quoteCard}>
+          <Text style={styles.quoteText}>
+            "When you feel like giving up, remember why you started"
           </Text>
         </View>
-      ))}
+      ) : (
+        drills.map((d, idx) => (
+          <View key={idx} style={styles.drillCard}>
+            <Text style={styles.drillTitle}>
+              {d.name || d} {d.difficulty ? `(${d.difficulty})` : ''}
+            </Text>
+          </View>
+        ))
+      )}
 
       {/* Skill Status */}
       <Text style={styles.sectionTitle}>Skill Status</Text>
@@ -356,6 +382,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.muted,
     marginTop: 4
+  },
+
+  quoteCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 10,
+    alignItems: "center"
+  },
+  quoteText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: COLORS.primary,
+    textAlign: "center",
+    fontStyle: "italic"
   },
 
   skillRow: {

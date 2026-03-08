@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
 import { COLORS } from "../theme/colors";
 import { fetchHistory } from "../lib/api";
 import { supabase } from "../lib/supabase";
+import { useFocusEffect } from "@react-navigation/native";
 
 export default function HistoryScreen() {
   const [selectedSkill, setSelectedSkill] = useState("shooting");
@@ -68,6 +69,14 @@ export default function HistoryScreen() {
     });
     return () => listener?.subscription?.unsubscribe();
   }, []);
+
+  // Re-fetch history every time this tab comes into focus so newly completed
+  // sessions appear immediately without requiring a manual pull-to-refresh.
+  useFocusEffect(
+    useCallback(() => {
+      fetchHistoryData();
+    }, [])
+  );
 
   const onRefresh = () => {
     setRefreshing(true);

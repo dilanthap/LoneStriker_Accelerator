@@ -58,6 +58,18 @@ export default function SettingsScreen() {
   };
 
   const handleSaveProfile = async () => {
+    // Validate age if the user has entered something
+    if (age.trim() !== "") {
+      const parsedAge = parseInt(age.trim(), 10);
+      if (isNaN(parsedAge) || parsedAge < 10 || parsedAge > 60) {
+        Alert.alert(
+          "Invalid Age",
+          "Please enter a valid age between 10 and 60."
+        );
+        return;
+      }
+    }
+
     try {
       const profileData = { name: name.trim(), age: age.trim() };
       await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profileData));

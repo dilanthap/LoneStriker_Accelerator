@@ -54,12 +54,6 @@ const Timer = ({ initial = 0, onChange, onFinish }) => {
     if (onChangeRef.current) onChangeRef.current(0);
   };
 
-  const handleFinish = () => {
-    setRunning(false);
-    if (onChangeRef.current) onChangeRef.current(seconds);
-    if (onFinish) onFinish();
-  };
-
   return (
     <View style={styles.timerContainer}>
       <Text style={styles.timerText}>{seconds}s</Text>
@@ -85,16 +79,26 @@ const Timer = ({ initial = 0, onChange, onFinish }) => {
         >
           <Text style={styles.timerButtonText}>Reset</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          onPress={handleFinish}
-          style={styles.timerButton}
-        >
-          <Text style={styles.timerButtonText}>Finish</Text>
-        </TouchableOpacity>
       </View>
     </View>
   );
 };
+
+// InputField moved to module level so React sees a stable component identity
+// across renders and TextInput focus is preserved between keystrokes.
+const InputField = ({ label, value, onChangeText, placeholder }) => (
+  <View style={styles.inputRow}>
+    <Text style={styles.label}>{label}</Text>
+    <TextInput
+      style={styles.input}
+      value={value}
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      keyboardType="numeric"
+      placeholderTextColor={COLORS.muted}
+    />
+  </View>
+);
 
 export default function LogTrainingScreen({ navigation, route }) {
   const { plan } = route.params || {};
@@ -345,20 +349,6 @@ export default function LogTrainingScreen({ navigation, route }) {
     }
   };
 
-  const InputField = ({ label, value, onChangeText, placeholder }) => (
-    <View style={styles.inputRow}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        style={styles.input}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        keyboardType="numeric"
-        placeholderTextColor={COLORS.muted}
-      />
-    </View>
-  );
-
   return (
     <ScrollView
       style={styles.scrollContainer}
@@ -501,7 +491,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 14,
     alignItems: "center",
-    marginTop: "auto",
+    marginTop: 16,
   },
   buttonDisabled: {
     opacity: 0.5,
