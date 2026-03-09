@@ -14,7 +14,7 @@ export const API_BASE = "http://192.168.18.59:8000";  // adjust as needed
 /**
  * fetchWithTimeout — wraps fetch with a 10-second abort timeout.
  */
-const fetchWithTimeout = (url, options = {}, timeoutMs = 10000) => {
+const fetchWithTimeout = (url, options = {}, timeoutMs = 15000) => {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   return fetch(url, { ...options, signal: controller.signal }).finally(() =>

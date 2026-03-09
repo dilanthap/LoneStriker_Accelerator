@@ -8,6 +8,7 @@ import {
   Alert,
   ActivityIndicator,
   ScrollView,
+  DeviceEventEmitter,
 } from "react-native";
 import { COLORS } from "../theme/colors";
 import { useSkills } from "../context/SkillContext";
@@ -397,8 +398,11 @@ export default function LogTrainingScreen({ navigation, route }) {
       Alert.alert("Success", "Training session logged successfully!");
       // Notify Dashboard which session index was completed so the tab
       // can be marked with a completion indicator.
-      if (route.params?.onComplete && route.params?.sessionIndex !== undefined) {
-        route.params.onComplete(route.params.sessionIndex, rounded);
+      if (route.params?.sessionIndex !== undefined) {
+        DeviceEventEmitter.emit("lsa:sessionCompleted", {
+          sessionIndex: route.params.sessionIndex,
+          updatedSkills: rounded,
+        });
       }
       navigation.goBack();
     } catch (e) {

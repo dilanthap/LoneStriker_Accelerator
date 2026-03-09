@@ -7,6 +7,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  DeviceEventEmitter,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { COLORS } from "../theme/colors";
@@ -97,6 +98,21 @@ export default function DashboardScreen({ navigation }) {
   // Track which sessions in the current weekly plan have been completed.
   // Stored as a Set of session indices. Reset when a new plan is generated.
   const [completedSessions, setCompletedSessions] = useState(new Set());
+
+  // Listen for session-completed events emitted by LogTrainingScreen.
+  // Using an event emitter avoids passing functions as navigation params,
+  // which React Navigation warns about as non-serializable state.
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(
+      "lsa:sessionCompleted",
+      ({ sessionIndex, updatedSkills }) => {
+        setCompletedSessions((prev) => new Set([...prev, sessionIndex]));
+        if (updatedSkills) setPlanSkills(updatedSkills);
+      }
+    );
+    return () => sub.remove();
+  }, []);
+
   const [userPrefs, setUserPrefs] = useState({
     trainingFrequency: 3,
   });
@@ -205,7 +221,12 @@ export default function DashboardScreen({ navigation }) {
       setActiveSession(0);
       setCompletedSessions(new Set()); // reset completions for the new plan
     } catch (e) {
-      setError(e.message || String(e));
+      const isNetwork = e.name === "AbortError" || String(e).includes("Network request failed");
+      setError(
+        isNetwork
+          ? "Cannot reach the server. Make sure your backend is running and API_BASE in api.js matches your current network IP."
+          : e.message || String(e)
+      );
     } finally {
       setLoading(false);
     }
@@ -310,13 +331,6 @@ return (
               navigation.navigate("LogTraining", {
                 plan: sessionPlan,
                 sessionIndex: activeSession,
-                onComplete: (idx, updatedSkills) => {
-                  setCompletedSessions((prev) => new Set([...prev, idx]));
-                  // Sync planSkills with the post-session skill values so the
-                  // drift check doesn't falsely invalidate the plan due to
-                  // small attribute gains from completing a training session.
-                  if (updatedSkills) setPlanSkills(updatedSkills);
-                },
               });
             } else {
               Alert.alert("No Plan", "Please generate a training plan first.");
