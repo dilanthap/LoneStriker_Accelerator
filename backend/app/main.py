@@ -66,8 +66,8 @@ def _build_insight(user_skills: dict, weakness: str) -> str:
 @app.post("/recommend")
 def recommend_training_plan(player: PlayerInput):
     # Extract only the 5 core KNN skills for model inference.
-    # ball_control, weak_foot_ability, and preferred_training_frequency are
-    # extended profile fields and are intentionally excluded from the ML model.
+    # ball_control is a technical supplementary skill and is intentionally
+    # excluded from KNN — it is not a tactical domain the model was trained on.
     knn_skills = {
         "shooting": player.shooting,
         "passing": player.passing,
@@ -76,13 +76,13 @@ def recommend_training_plan(player: PlayerInput):
         "stamina": player.stamina,
     }
 
-    # Create DataFrame with the 5 KNN skill ratings only (1–10 scale).
+    # Build DataFrame from the 5 KNN skills only.
     user_df = pd.DataFrame([knn_skills])[SKILLS]
 
-    # Predict weakness using the KNN model.
+    # Predict weakness.
     predicted_weakness = knn_model.predict(user_df)[0]
 
-    # Confidence scores for each skill class.
+    # Confidence scores per skill class.
     proba = knn_model.predict_proba(user_df)[0]
     class_labels = knn_model.classes_.tolist()
     confidence_scores = {
@@ -90,17 +90,19 @@ def recommend_training_plan(player: PlayerInput):
         for label, prob in zip(class_labels, proba)
     }
 
-    # Generate a weekly plan: N sessions based on preferred_training_frequency.
-    # Each session is a dict of { skill: [drill, ...] }.
+    # Session skills: the 5 KNN skills PLUS ball_control.
+    # ball_control participates in drill selection and progression but not in KNN.
+    session_skills = {**knn_skills, "ball_control": player.ball_control}
+
+    # Generate weekly plan using the 6-skill profile.
     weekly_sessions = generate_weekly_plan(
         predicted_weakness,
-        knn_skills,
+        session_skills,
         frequency=player.preferred_training_frequency,
-        ball_control=player.ball_control,
         weak_foot_ability=player.weak_foot_ability,
     )
 
-    # Build skill snapshot for frontend.
+    # Build skill snapshot for frontend (5 core skills only for the summary card).
     skills_snapshot = []
     for skill in SKILLS:
         value = knn_skills.get(skill, 0)
@@ -127,9 +129,7 @@ def recommend_training_plan(player: PlayerInput):
             f"Your lowest performing area is {predicted_weakness}.",
             "Stronger complementary skills will accelerate development.",
         ],
-        # weeklyPlan: array of N session dicts, one per training day this week.
         "weeklyPlan": weekly_sessions,
-        # nextSession: first session kept for backward compatibility with LogTrainingScreen.
         "nextSession": weekly_sessions[0] if weekly_sessions else {},
         "confidence": _build_insight(knn_skills, predicted_weakness),
         "confidence_scores": confidence_scores,
@@ -140,18 +140,27 @@ def recommend_training_plan(player: PlayerInput):
 def log_session(session: LogSessionRequest):
     user_id = session.user_id or "anonymous"
 
-    # Compute attribute changes BEFORE recording, so bad-streak query
+    # Extract only the 6 tracked skill fields.
+    # preferred_training_frequency and weak_foot_ability are preference fields,
+    # not skills — they must not enter update_attributes or the stored session.
+    SKILL_FIELDS = {"shooting", "passing", "dribbling", "pace", "stamina", "ball_control"}
+    core_skills = {
+        k: v for k, v in session.user_skills.model_dump().items()
+        if k in SKILL_FIELDS
+    }
+
+    # Compute attribute changes BEFORE recording so the bad-streak query
     # does not count the current session against itself.
     updated, changes, insights = update_attributes(
-        session.user_skills.model_dump(),
+        core_skills,
         session.drill_results,
         user_id=user_id,
     )
 
-    # Persist after computing changes
+    # Persist only the 6 skill fields in the session record.
     record_session(
         user_id,
-        session.user_skills.model_dump(),
+        core_skills,
         session.drill_results,
         focus_skill=session.focus_skill,
     )

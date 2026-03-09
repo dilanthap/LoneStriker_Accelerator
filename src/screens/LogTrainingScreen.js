@@ -119,6 +119,7 @@ export default function LogTrainingScreen({ navigation, route }) {
       dribbling: ["timeSeconds"],
       pace: ["timeSeconds"],
       stamina: ["timeSeconds"],
+      ball_control: ["repTarget", "repAchieved"],
     };
     return fieldMap[skill] || [];
   };
@@ -144,6 +145,8 @@ export default function LogTrainingScreen({ navigation, route }) {
           passesAttempted: "",
           passesCompleted: "",
           timeSeconds: "",
+          repTarget: "",
+          repAchieved: "",
         }))
       );
     }
@@ -241,6 +244,15 @@ export default function LogTrainingScreen({ navigation, route }) {
       }
     }
 
+    if (skill === "ball_control") {
+      const repTarget = parseInt(result.repTarget, 10);
+      const repAchieved = parseInt(result.repAchieved, 10);
+      if (!isNaN(repTarget) && !isNaN(repAchieved) && repAchieved > repTarget) {
+        setError("Juggles achieved cannot be greater than target juggles.");
+        return false;
+      }
+    }
+
     setError(null);
     return true;
   };
@@ -300,6 +312,17 @@ export default function LogTrainingScreen({ navigation, route }) {
             drill_name: name,
           });
         }
+        // Ball control drills — juggling reps use the accuracy metric
+        if (result.repTarget && result.repAchieved) {
+          drill_results.push({
+            skill,
+            metric: "accuracy",
+            actual: parseInt(result.repAchieved) || 0,
+            target: parseInt(result.repTarget) || 1,
+            benchmark: drill.benchmark || 0.60,
+            drill_name: name,
+          });
+        }
         // only add a time metric if this drill actually uses the timer
       const fields = getFieldsForSkill(skill);
       if (
@@ -341,7 +364,7 @@ export default function LogTrainingScreen({ navigation, route }) {
       Alert.alert("Success", "Training session logged successfully!");
       navigation.goBack(); // Navigate back to Dashboard
     } catch (e) {
-      console.log("Log session error", e);
+      submittedRef.current = false;  // allow the user to retry after a failed submission
       setError(e.message || String(e));
       Alert.alert("Error", "Failed to log session. Please try again.");
     } finally {
@@ -390,6 +413,22 @@ export default function LogTrainingScreen({ navigation, route }) {
           value={currentResult.passesCompleted}
           onChangeText={(text) => updateResult("passesCompleted", text)}
           placeholder="Optional"
+        />
+      )}
+      {visibleFields.includes("repTarget") && (
+        <InputField
+          label="Target Juggles"
+          value={currentResult.repTarget}
+          onChangeText={(text) => updateResult("repTarget", text)}
+          placeholder="e.g. 10"
+        />
+      )}
+      {visibleFields.includes("repAchieved") && (
+        <InputField
+          label="Juggles Achieved"
+          value={currentResult.repAchieved}
+          onChangeText={(text) => updateResult("repAchieved", text)}
+          placeholder="e.g. 7"
         />
       )}
       {visibleFields.includes("timeSeconds") && (

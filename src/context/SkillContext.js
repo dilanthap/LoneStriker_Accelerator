@@ -12,6 +12,7 @@ const defaultSkills = {
   dribbling: 1,
   pace: 1,
   stamina: 1,
+  ball_control: 1,
 };
 
 const SkillContext = createContext(null);

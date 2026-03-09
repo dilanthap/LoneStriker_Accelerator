@@ -300,5 +300,62 @@ DRILLS = {
                 "timed_metric": "endurance"
             }
         ]
+    },
+
+    "ball_control": {
+        "easy": [
+            {
+                "name": "Basic juggling challenge",
+                "skill": "ball_control",
+                "difficulty": "easy",
+                "description": "Build fundamental ball control through consecutive juggling.",
+                "instructions": "Stand in an open area. Juggle the ball using alternating feet, targeting 5 consecutive touches per set. Reset if the ball drops. Complete 3 sets.",
+                "benchmark": 0.50
+            },
+            {
+                "name": "Stationary ball mastery",
+                "skill": "ball_control",
+                "difficulty": "easy",
+                "description": "Develop close control and feel for the ball using simple foot patterns.",
+                "instructions": "Place the ball in front of you. Perform toe taps and inside-outside rolls for 30 seconds per set, keeping the ball within one foot of your body at all times.",
+                "benchmark": 0.50
+            }
+        ],
+        "medium": [
+            {
+                "name": "Sustained juggling drill",
+                "skill": "ball_control",
+                "difficulty": "medium",
+                "description": "Extend juggling sequences to build consistency and concentration.",
+                "instructions": "Juggle continuously using both feet, thighs, and head. Target 15 consecutive touches without the ball hitting the ground. Repeat for 5 attempts.",
+                "benchmark": 0.70
+            },
+            {
+                "name": "Alternate-foot juggling",
+                "skill": "ball_control",
+                "difficulty": "medium",
+                "description": "Improve weaker foot involvement and coordination under control.",
+                "instructions": "Juggle using only alternating feet — every touch must switch foot. Target 10 clean alternating touches per set. Complete 4 sets.",
+                "benchmark": 0.70
+            }
+        ],
+        "hard": [
+            {
+                "name": "Advanced juggling sequence",
+                "skill": "ball_control",
+                "difficulty": "hard",
+                "description": "Challenge your maximum ball control with high-volume juggling sequences.",
+                "instructions": "Juggle continuously aiming for 30 or more unbroken touches. Vary between feet, thighs, and shoulders. Complete 3 attempts, resting 30 seconds between each.",
+                "benchmark": 0.80
+            },
+            {
+                "name": "Ball mastery under fatigue",
+                "skill": "ball_control",
+                "difficulty": "hard",
+                "description": "Maintain precise ball control after a short physical effort.",
+                "instructions": "Sprint 20 metres and back, then immediately perform 20 consecutive juggles without stopping. Repeat 4 times. The goal is precision despite elevated heart rate.",
+                "benchmark": 0.80
+            }
+        ]
     }
 }

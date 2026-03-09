@@ -28,7 +28,6 @@ export default function SettingsScreen() {
   const { skills, setSkill } = useSkills();
 
   const PREFS_KEY = "user_preferences";
-  const [ballControl, setBallControl] = useState(5);
   const [weakFoot, setWeakFoot] = useState(5);
   const [trainingFrequency, setTrainingFrequency] = useState(3);
 
@@ -55,7 +54,6 @@ export default function SettingsScreen() {
         const savedPrefs = await AsyncStorage.getItem(PREFS_KEY);
         if (savedPrefs) {
           const prefs = JSON.parse(savedPrefs);
-          if (prefs.ballControl) setBallControl(prefs.ballControl);
           if (prefs.weakFoot) setWeakFoot(prefs.weakFoot);
           if (prefs.trainingFrequency) setTrainingFrequency(prefs.trainingFrequency);
         }
@@ -89,7 +87,7 @@ export default function SettingsScreen() {
       await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profileData));
       await AsyncStorage.setItem(
         PREFS_KEY,
-        JSON.stringify({ ballControl, weakFoot, trainingFrequency })
+        JSON.stringify({ weakFoot, trainingFrequency })
       );
       Alert.alert("Saved", "Player profile updated successfully.");
     } catch (err) {
@@ -167,16 +165,11 @@ export default function SettingsScreen() {
       <Text style={styles.sectionTitle}>Training Preferences</Text>
       <View style={styles.prefInfoCard}>
         <Text style={styles.prefInfoText}>
-          Ball Control and Weak Foot ratings refine your drill difficulty.
+          Weak Foot rating refines the difficulty of your shooting drills.
           Training Frequency sets how many sessions are generated in your weekly plan.
         </Text>
       </View>
 
-      <NumberCounter
-        label="Ball Control"
-        value={ballControl}
-        onChange={(v) => setBallControl(v)}
-      />
       <NumberCounter
         label="Weak Foot"
         value={weakFoot}
@@ -229,6 +222,11 @@ export default function SettingsScreen() {
         label="Stamina"
         value={skills.stamina}
         onChange={(v) => handleSkillChange("stamina", v)}
+      />
+      <NumberCounter
+        label="Ball Control"
+        value={skills.ball_control}
+        onChange={(v) => handleSkillChange("ball_control", v)}
       />
 
       <TouchableOpacity style={styles.saveButton} onPress={handleSaveProfile}>

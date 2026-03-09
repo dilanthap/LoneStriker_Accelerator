@@ -69,7 +69,6 @@ export default function DashboardScreen({ navigation }) {
   const [sessionCount, setSessionCount] = useState(0);
   const [activeSession, setActiveSession] = useState(0);
   const [userPrefs, setUserPrefs] = useState({
-    ballControl: 5,
     weakFoot: 5,
     trainingFrequency: 3,
   });
@@ -84,22 +83,6 @@ export default function DashboardScreen({ navigation }) {
         console.log("Failed to load saved plan", e);
       }
 
-      // Load user training preferences
-      (async () => {
-        try {
-          const savedPrefs = await AsyncStorage.getItem("user_preferences");
-          if (savedPrefs) {
-            const prefs = JSON.parse(savedPrefs);
-            setUserPrefs({
-              ballControl: prefs.ballControl ?? 5,
-              weakFoot: prefs.weakFoot ?? 5,
-              trainingFrequency: prefs.trainingFrequency ?? 3,
-            });
-          }
-        } catch (e) {
-          // silently ignore — defaults will be used
-        }
-      })();
     })();
   }, []);
 
@@ -136,6 +119,24 @@ export default function DashboardScreen({ navigation }) {
     }, [skills, planSkills])
   );
 
+  // Reload user preferences every time the screen comes into focus
+  // so that changes made in Settings (e.g. frequency) are picked up immediately.
+  useFocusEffect(
+    useCallback(() => {
+      AsyncStorage.getItem("user_preferences")
+        .then((saved) => {
+          if (saved) {
+            const prefs = JSON.parse(saved);
+            setUserPrefs({
+              weakFoot: prefs.weakFoot ?? 5,
+              trainingFrequency: prefs.trainingFrequency ?? 3,
+            });
+          }
+        })
+        .catch(() => {});
+    }, [])
+  );
+
   useEffect(() => {
     if (!plan) return;
     AsyncStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(plan)).catch((e) =>
@@ -147,17 +148,15 @@ export default function DashboardScreen({ navigation }) {
     setLoading(true);
     setError(null);
     try {
-      // Build full payload: 5 KNN skills + 3 extended profile fields.
       const payload = {
-        ...skills,
-        ball_control: userPrefs.ballControl,
+        ...skills,  // includes ball_control from SkillContext
         weak_foot_ability: userPrefs.weakFoot,
         preferred_training_frequency: userPrefs.trainingFrequency,
       };
       const data = await fetchTrainingPlan(payload);
       setPlan(data);
       setPlanSkills({ ...skills });
-      setActiveSession(0); // always start on session 1 of the new plan
+      setActiveSession(0);
     } catch (e) {
       setError(e.message || String(e));
     } finally {
@@ -310,9 +309,13 @@ return (
       ) : (
         drills.map((d, idx) => (
           <View key={idx} style={styles.drillCard}>
-            <Text style={styles.drillTitle}>
-              {d.name || d} {d.difficulty ? `(${d.difficulty})` : ''}
-            </Text>
+            <Text style={styles.drillTitle}>{d.name || d}</Text>
+            {d.difficulty && (
+              <Text style={styles.drillMeta}>
+                {d.difficulty.charAt(0).toUpperCase() + d.difficulty.slice(1)} difficulty
+                {d.skill ? ` · ${d.skill.charAt(0).toUpperCase() + d.skill.slice(1)}` : ''}
+              </Text>
+            )}
           </View>
         ))
       )}

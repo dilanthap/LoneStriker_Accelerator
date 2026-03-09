@@ -38,13 +38,14 @@ export default function HistoryScreen() {
     });
   };
 
-  const SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina"];
+  const SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina", "ball_control"];
   const SKILL_DISPLAY = {
     shooting: "Shooting",
     passing: "Passing",
     dribbling: "Dribbling",
     pace: "Pace",
     stamina: "Stamina",
+    ball_control: "Ball Ctrl",
   };
 
   const fetchHistoryData = async () => {
