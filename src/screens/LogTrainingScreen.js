@@ -362,7 +362,12 @@ export default function LogTrainingScreen({ navigation, route }) {
       });
       setSkills(rounded);
       Alert.alert("Success", "Training session logged successfully!");
-      navigation.goBack(); // Navigate back to Dashboard
+      // Notify Dashboard which session index was completed so the tab
+      // can be marked with a completion indicator.
+      if (route.params?.onComplete && route.params?.sessionIndex !== undefined) {
+        route.params.onComplete(route.params.sessionIndex);
+      }
+      navigation.goBack();
     } catch (e) {
       submittedRef.current = false;  // allow the user to retry after a failed submission
       setError(e.message || String(e));

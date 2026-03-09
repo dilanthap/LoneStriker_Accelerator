@@ -182,6 +182,7 @@ def get_history(user_id: str = "anonymous"):
                 .select("*") \
                 .eq("user_id", user_id) \
                 .order("timestamp", desc=True) \
+                .limit(50) \
                 .execute()
             return result.data
         except Exception as e:

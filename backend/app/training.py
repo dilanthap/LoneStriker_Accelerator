@@ -111,22 +111,30 @@ def update_attributes(
 
     for skill, ratios in ratios_by_skill.items():
         avg_ratio = sum(ratios) / len(ratios)
-        weight = 0.2 / len(ratios)
+
+        # Use a flat weight of 0.15 per session regardless of how many drills
+        # were logged for this skill. The previous formula (0.2 / len(ratios))
+        # accidentally penalised the weakness skill for having more drills —
+        # 2 weakness drills gave weight=0.1, while 1 non-weakness drill gave
+        # weight=0.2. A flat weight ensures the skill you train most does not
+        # advance slower than skills you train less.
+        # Max gain per session is capped at 0.3 to prevent unrealistically large
+        # jumps from a single outstanding session.
+        FLAT_WEIGHT = 0.15
+        MAX_DELTA = 0.3
 
         if avg_ratio >= 1.0:
-            # Above target — skill improves proportionally
-            delta = (avg_ratio - 1.0) * weight
+            # Above target — skill improves proportionally, capped at MAX_DELTA
+            delta = min((avg_ratio - 1.0) * FLAT_WEIGHT, MAX_DELTA)
 
         elif avg_ratio < 0.80:
             # Significant underperformance — only decrease after 3 consecutive
             # bad sessions, matching the threshold in get_bad_streak_from_history
             streak = get_bad_streak_from_history(user_id, skill)
-            delta = (avg_ratio - 1.0) * weight if streak >= 3 else 0.0
+            delta = (avg_ratio - 1.0) * FLAT_WEIGHT if streak >= 3 else 0.0
 
         else:
             # Grace zone (0.80–0.99): slight underperformance, no change.
-            # This is now an explicit design decision rather than an accidental
-            # dead zone caused by mismatched thresholds.
             delta = 0.0
 
         old_value = updated.get(skill, 1.0)

@@ -15,6 +15,17 @@ import { supabase } from "../lib/supabase";
 // skill attribute storage context
 import { useSkills } from "../context/SkillContext";
 
+const SKILL_LABELS = {
+  shooting: "Shooting",
+  passing: "Passing",
+  dribbling: "Dribbling",
+  pace: "Pace",
+  stamina: "Stamina",
+  ball_control: "Ball Control",
+};
+const skillLabel = (s) =>
+  SKILL_LABELS[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
+
 export default function SettingsScreen() {
   const [userEmail, setUserEmail] = useState(null);
 
@@ -142,7 +153,7 @@ export default function SettingsScreen() {
           return (
             <View key={skill} style={styles.skillOverviewRow}>
               <Text style={styles.skillOverviewLabel}>
-                {skill.charAt(0).toUpperCase() + skill.slice(1)}
+                {skillLabel(skill)}
               </Text>
               <View style={styles.skillOverviewTrack}>
                 <View

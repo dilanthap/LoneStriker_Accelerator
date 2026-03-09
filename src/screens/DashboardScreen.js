@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { COLORS } from "../theme/colors";
@@ -22,6 +23,7 @@ const DEFAULT_FOCUS_SUB = {
   dribbling: "Close Control",
   pace: "Acceleration",
   stamina: "Endurance",
+  ball_control: "Juggling & First Touch",
 };
 
 const DEFAULT_DRILLS = {
@@ -50,7 +52,24 @@ const DEFAULT_DRILLS = {
     "Interval Training",
     "High-Energy Drills",
   ],
+  ball_control: [
+    "Basic Juggling Challenge",
+    "Stationary Ball Mastery",
+    "Alternate-Foot Juggling",
+  ],
 };
+
+// Skill display name lookup. Handles snake_case keys like ball_control.
+const SKILL_LABELS = {
+  shooting: "Shooting",
+  passing: "Passing",
+  dribbling: "Dribbling",
+  pace: "Pace",
+  stamina: "Stamina",
+  ball_control: "Ball Control",
+};
+const skillLabel = (s) =>
+  SKILL_LABELS[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
 const PLAN_STORAGE_KEY = "last_training_plan";
 
@@ -68,6 +87,9 @@ export default function DashboardScreen({ navigation }) {
   const [error, setError] = useState(null);
   const [sessionCount, setSessionCount] = useState(0);
   const [activeSession, setActiveSession] = useState(0);
+  // Track which sessions in the current weekly plan have been completed.
+  // Stored as a Set of session indices. Reset when a new plan is generated.
+  const [completedSessions, setCompletedSessions] = useState(new Set());
   const [userPrefs, setUserPrefs] = useState({
     weakFoot: 5,
     trainingFrequency: 3,
@@ -78,11 +100,19 @@ export default function DashboardScreen({ navigation }) {
     (async () => {
       try {
         const saved = await AsyncStorage.getItem(PLAN_STORAGE_KEY);
-        if (saved) setPlan(JSON.parse(saved));
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          setPlan(parsed);
+          // Restore the skill snapshot so the drift check can compare against
+          // the skills at the time the plan was generated. Without this,
+          // planSkills stays null after a restart and stale plans never invalidate.
+          if (parsed._planSkills) {
+            setPlanSkills(parsed._planSkills);
+          }
+        }
       } catch (e) {
         console.log("Failed to load saved plan", e);
       }
-
     })();
   }, []);
 
@@ -139,10 +169,13 @@ export default function DashboardScreen({ navigation }) {
 
   useEffect(() => {
     if (!plan) return;
-    AsyncStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(plan)).catch((e) =>
+    // Persist the plan with a _planSkills snapshot so we can detect drift
+    // after the app is restarted (planSkills state would otherwise be null).
+    const toSave = planSkills ? { ...plan, _planSkills: planSkills } : plan;
+    AsyncStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(toSave)).catch((e) =>
       console.log("Failed to save plan", e)
     );
-  }, [plan]);
+  }, [plan, planSkills]);
 
   const handleGenerate = async () => {
     setLoading(true);
@@ -157,6 +190,7 @@ export default function DashboardScreen({ navigation }) {
       setPlan(data);
       setPlanSkills({ ...skills });
       setActiveSession(0);
+      setCompletedSessions(new Set()); // reset completions for the new plan
     } catch (e) {
       setError(e.message || String(e));
     } finally {
@@ -260,9 +294,15 @@ return (
                 ...plan,
                 nextSession: weeklyPlan[activeSession] ?? plan.nextSession,
               };
-              navigation.navigate("LogTraining", { plan: sessionPlan });
+              navigation.navigate("LogTraining", {
+                plan: sessionPlan,
+                sessionIndex: activeSession,
+                onComplete: (idx) => {
+                  setCompletedSessions((prev) => new Set([...prev, idx]));
+                },
+              });
             } else {
-              alert("Please generate a training plan first.");
+              Alert.alert("No Plan", "Please generate a training plan first.");
             }
           }}
           disabled={!plan}
@@ -273,25 +313,29 @@ return (
       {/* Weekly Session Tabs — shown only when a plan exists */}
       {plan && weeklyPlan.length > 1 && (
         <View style={styles.sessionTabsRow}>
-          {weeklyPlan.map((_, idx) => (
-            <TouchableOpacity
-              key={idx}
-              style={[
-                styles.sessionTab,
-                activeSession === idx && styles.sessionTabActive,
-              ]}
-              onPress={() => setActiveSession(idx)}
-            >
-              <Text
+          {weeklyPlan.map((_, idx) => {
+            const isDone = completedSessions.has(idx);
+            return (
+              <TouchableOpacity
+                key={idx}
                 style={[
-                  styles.sessionTabText,
-                  activeSession === idx && styles.sessionTabTextActive,
+                  styles.sessionTab,
+                  activeSession === idx && styles.sessionTabActive,
+                  isDone && styles.sessionTabDone,
                 ]}
+                onPress={() => setActiveSession(idx)}
               >
-                {`S${idx + 1}`}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Text
+                  style={[
+                    styles.sessionTabText,
+                    activeSession === idx && styles.sessionTabTextActive,
+                  ]}
+                >
+                  {isDone ? `S${idx + 1} ✓` : `S${idx + 1}`}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       )}
 
@@ -313,7 +357,7 @@ return (
             {d.difficulty && (
               <Text style={styles.drillMeta}>
                 {d.difficulty.charAt(0).toUpperCase() + d.difficulty.slice(1)} difficulty
-                {d.skill ? ` · ${d.skill.charAt(0).toUpperCase() + d.skill.slice(1)}` : ''}
+                {d.skill ? ` · ${skillLabel(d.skill)}` : ''}
               </Text>
             )}
           </View>
@@ -325,9 +369,7 @@ return (
 
       {Object.entries(skills).map(([skill, val]) => (
         <View key={skill} style={styles.skillRow}>
-          <Text style={styles.skillText}>
-            {skill.charAt(0).toUpperCase() + skill.slice(1)}
-          </Text>
+          <Text style={styles.skillText}>{skillLabel(skill)}</Text>
           <Text style={styles.skillValue}>{statusText(val)}</Text>
         </View>
       ))}
@@ -483,6 +525,10 @@ const styles = StyleSheet.create({
   sessionTabActive: {
     backgroundColor: COLORS.primary,
     borderColor: COLORS.primary,
+  },
+  sessionTabDone: {
+    borderColor: "#4CAF50",
+    borderWidth: 1.5,
   },
   sessionTabText: {
     color: COLORS.muted ?? "#AAAAAA",
