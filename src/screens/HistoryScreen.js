@@ -38,7 +38,7 @@ export default function HistoryScreen() {
     });
   };
 
-  const SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina", "ball_control"];
+  const SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina", "ball_control", "weak_foot_ability"];
   const SKILL_DISPLAY = {
     shooting: "Shooting",
     passing: "Passing",
@@ -46,6 +46,7 @@ export default function HistoryScreen() {
     pace: "Pace",
     stamina: "Stamina",
     ball_control: "Ball Ctrl",
+    weak_foot_ability: "Weak Foot",
   };
 
   const fetchHistoryData = async () => {

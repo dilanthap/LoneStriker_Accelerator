@@ -24,6 +24,7 @@ const DEFAULT_FOCUS_SUB = {
   pace: "Acceleration",
   stamina: "Endurance",
   ball_control: "Juggling & First Touch",
+  weak_foot_ability: "Weak Foot Development",
 };
 
 const DEFAULT_DRILLS = {
@@ -57,6 +58,11 @@ const DEFAULT_DRILLS = {
     "Stationary Ball Mastery",
     "Alternate-Foot Juggling",
   ],
+  weak_foot_ability: [
+    "Weak Foot Shooting Practice",
+    "Weak Foot Passing Drills",
+    "Weak Foot Dribbling Circuits",
+  ],
 };
 
 // Skill display name lookup. Handles snake_case keys like ball_control.
@@ -67,6 +73,7 @@ const SKILL_LABELS = {
   pace: "Pace",
   stamina: "Stamina",
   ball_control: "Ball Control",
+  weak_foot_ability: "Weak Foot",
 };
 const skillLabel = (s) =>
   SKILL_LABELS[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
@@ -91,7 +98,6 @@ export default function DashboardScreen({ navigation }) {
   // Stored as a Set of session indices. Reset when a new plan is generated.
   const [completedSessions, setCompletedSessions] = useState(new Set());
   const [userPrefs, setUserPrefs] = useState({
-    weakFoot: 5,
     trainingFrequency: 3,
   });
 
@@ -149,17 +155,25 @@ export default function DashboardScreen({ navigation }) {
     }, [skills, planSkills])
   );
 
-  // Reload user preferences every time the screen comes into focus
-  // so that changes made in Settings (e.g. frequency) are picked up immediately.
+  // Reload user preferences every time the screen comes into focus.
+  // Also invalidate the cached plan if the training frequency has changed
+  // since the plan was generated, so the new session count is respected.
   useFocusEffect(
     useCallback(() => {
       AsyncStorage.getItem("user_preferences")
         .then((saved) => {
           if (saved) {
             const prefs = JSON.parse(saved);
-            setUserPrefs({
-              weakFoot: prefs.weakFoot ?? 5,
-              trainingFrequency: prefs.trainingFrequency ?? 3,
+            const newFreq = prefs.trainingFrequency ?? 3;
+            setUserPrefs({ trainingFrequency: newFreq });
+            // Invalidate the plan if the session count no longer matches.
+            setPlan((current) => {
+              if (current?.weeklyPlan?.length !== newFreq) {
+                setPlanSkills(null);
+                AsyncStorage.removeItem(PLAN_STORAGE_KEY).catch(() => {});
+                return null;
+              }
+              return current;
             });
           }
         })
@@ -182,8 +196,7 @@ export default function DashboardScreen({ navigation }) {
     setError(null);
     try {
       const payload = {
-        ...skills,  // includes ball_control from SkillContext
-        weak_foot_ability: userPrefs.weakFoot,
+        ...skills,  // includes ball_control and weak_foot_ability from SkillContext
         preferred_training_frequency: userPrefs.trainingFrequency,
       };
       const data = await fetchTrainingPlan(payload);
@@ -297,8 +310,12 @@ return (
               navigation.navigate("LogTraining", {
                 plan: sessionPlan,
                 sessionIndex: activeSession,
-                onComplete: (idx) => {
+                onComplete: (idx, updatedSkills) => {
                   setCompletedSessions((prev) => new Set([...prev, idx]));
+                  // Sync planSkills with the post-session skill values so the
+                  // drift check doesn't falsely invalidate the plan due to
+                  // small attribute gains from completing a training session.
+                  if (updatedSkills) setPlanSkills(updatedSkills);
                 },
               });
             } else {

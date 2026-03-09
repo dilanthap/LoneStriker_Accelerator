@@ -11,7 +11,7 @@ class PlayerInput(BaseModel):
 
     # Extended player profile fields — used for drill selection only, NOT passed to KNN.
     ball_control: int = Field(default=5, ge=1, le=10)
-    weak_foot_ability: int = Field(default=5, ge=1, le=10)
+    weak_foot_ability: int = Field(default=8, ge=1, le=10)
 
     # Determines how many sessions are generated in the weekly plan (1–5).
     preferred_training_frequency: int = Field(default=3, ge=1, le=5)

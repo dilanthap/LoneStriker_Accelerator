@@ -13,6 +13,7 @@ const defaultSkills = {
   pace: 1,
   stamina: 1,
   ball_control: 1,
+  weak_foot_ability: 5,
 };
 
 const SkillContext = createContext(null);

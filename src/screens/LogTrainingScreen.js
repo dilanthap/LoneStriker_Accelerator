@@ -142,8 +142,12 @@ export default function LogTrainingScreen({ navigation, route }) {
         drills.map(() => ({
           shotsTaken: "",
           shotsOnTarget: "",
+          weakShotsTaken: "",
+          weakShotsOnTarget: "",
           passesAttempted: "",
           passesCompleted: "",
+          weakPassesAttempted: "",
+          weakPassesCompleted: "",
           timeSeconds: "",
           repTarget: "",
           repAchieved: "",
@@ -300,6 +304,21 @@ export default function LogTrainingScreen({ navigation, route }) {
             benchmark: drill.benchmark || 0.70,
             drill_name: name,
           });
+          // Optional weak foot shooting — improve weak_foot_ability based on
+          // how the weak foot compares to the strong foot this session.
+          if (result.weakShotsTaken && result.weakShotsOnTarget) {
+            const strongAcc =
+              (parseInt(result.shotsOnTarget) || 0) /
+              (parseInt(result.shotsTaken) || 1);
+            drill_results.push({
+              skill: "weak_foot_ability",
+              metric: "accuracy",
+              actual: parseInt(result.weakShotsOnTarget) || 0,
+              target: parseInt(result.weakShotsTaken) || 1,
+              benchmark: strongAcc || 0.70,
+              drill_name: name,
+            });
+          }
         }
         // NEW — benchmark comes from the drill object
         if (result.passesAttempted && result.passesCompleted) {
@@ -311,6 +330,20 @@ export default function LogTrainingScreen({ navigation, route }) {
             benchmark: drill.benchmark || 0.70,
             drill_name: name,
           });
+          // Optional weak foot passing — same ratio approach as shooting above.
+          if (result.weakPassesAttempted && result.weakPassesCompleted) {
+            const strongAcc =
+              (parseInt(result.passesCompleted) || 0) /
+              (parseInt(result.passesAttempted) || 1);
+            drill_results.push({
+              skill: "weak_foot_ability",
+              metric: "accuracy",
+              actual: parseInt(result.weakPassesCompleted) || 0,
+              target: parseInt(result.weakPassesAttempted) || 1,
+              benchmark: strongAcc || 0.70,
+              drill_name: name,
+            });
+          }
         }
         // Ball control drills — juggling reps use the accuracy metric
         if (result.repTarget && result.repAchieved) {
@@ -365,7 +398,7 @@ export default function LogTrainingScreen({ navigation, route }) {
       // Notify Dashboard which session index was completed so the tab
       // can be marked with a completion indicator.
       if (route.params?.onComplete && route.params?.sessionIndex !== undefined) {
-        route.params.onComplete(route.params.sessionIndex);
+        route.params.onComplete(route.params.sessionIndex, rounded);
       }
       navigation.goBack();
     } catch (e) {
@@ -404,6 +437,23 @@ export default function LogTrainingScreen({ navigation, route }) {
           placeholder="Optional"
         />
       )}
+      {visibleFields.includes("shotsTaken") && (
+        <>
+          <Text style={styles.weakFootHeader}>Weak Foot (Optional)</Text>
+          <InputField
+            label="Weak Foot Shots Taken"
+            value={currentResult.weakShotsTaken}
+            onChangeText={(text) => updateResult("weakShotsTaken", text)}
+            placeholder="Optional"
+          />
+          <InputField
+            label="Weak Foot Shots on Target"
+            value={currentResult.weakShotsOnTarget}
+            onChangeText={(text) => updateResult("weakShotsOnTarget", text)}
+            placeholder="Optional"
+          />
+        </>
+      )}
       {visibleFields.includes("passesAttempted") && (
         <InputField
           label="Passes Attempted"
@@ -419,6 +469,23 @@ export default function LogTrainingScreen({ navigation, route }) {
           onChangeText={(text) => updateResult("passesCompleted", text)}
           placeholder="Optional"
         />
+      )}
+      {visibleFields.includes("passesAttempted") && (
+        <>
+          <Text style={styles.weakFootHeader}>Weak Foot (Optional)</Text>
+          <InputField
+            label="Weak Foot Passes Attempted"
+            value={currentResult.weakPassesAttempted}
+            onChangeText={(text) => updateResult("weakPassesAttempted", text)}
+            placeholder="Optional"
+          />
+          <InputField
+            label="Weak Foot Passes Completed"
+            value={currentResult.weakPassesCompleted}
+            onChangeText={(text) => updateResult("weakPassesCompleted", text)}
+            placeholder="Optional"
+          />
+        </>
       )}
       {visibleFields.includes("repTarget") && (
         <InputField
@@ -508,6 +575,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.muted,
     marginBottom: 20,
+  },
+  weakFootHeader: {
+    fontSize: 14,
+    color: COLORS.primary,
+    fontWeight: "600",
+    marginTop: 12,
+    marginBottom: 4,
   },
   inputRow: {
     marginBottom: 15,

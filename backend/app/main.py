@@ -99,7 +99,6 @@ def recommend_training_plan(player: PlayerInput):
         predicted_weakness,
         session_skills,
         frequency=player.preferred_training_frequency,
-        weak_foot_ability=player.weak_foot_ability,
     )
 
     # Build skill snapshot for frontend (5 core skills only for the summary card).
@@ -143,7 +142,7 @@ def log_session(session: LogSessionRequest):
     # Extract only the 6 tracked skill fields.
     # preferred_training_frequency and weak_foot_ability are preference fields,
     # not skills — they must not enter update_attributes or the stored session.
-    SKILL_FIELDS = {"shooting", "passing", "dribbling", "pace", "stamina", "ball_control"}
+    SKILL_FIELDS = {"shooting", "passing", "dribbling", "pace", "stamina", "ball_control", "weak_foot_ability"}
     core_skills = {
         k: v for k, v in session.user_skills.model_dump().items()
         if k in SKILL_FIELDS
