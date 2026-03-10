@@ -6,6 +6,10 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+# Load environment variables from backend/.env
+from dotenv import load_dotenv
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import joblib
@@ -20,10 +24,13 @@ from app.training import update_attributes, record_session, TRAINING_LOGS, supab
 
 app = FastAPI()
 
-# Allow React Native to connect (VERY IMPORTANT)
+# Allow React Native to connect.
+# CORS_ORIGINS env var can restrict origins in production;
+# defaults to "*" for development convenience.
+cors_origins = os.environ.get("CORS_ORIGINS", "*").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # tighten in production
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

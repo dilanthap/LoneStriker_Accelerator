@@ -1,15 +1,10 @@
-// IMPORTANT:
-// If using Android emulator → use 10.0.2.2
-// If using physical phone → use your PC local IP (ipconfig)
+import { API_BASE_URL } from "@env";
 
-// base URL used for fetch-style requests (home screen)
-// **make sure this matches your network configuration**
+// Set API_BASE_URL in .env to match your network:
 // - Android emulator: 10.0.2.2
 // - iOS simulator: localhost
-// - physical device: use your PC's local IP (ipconfig)
-// Use your Mac's LAN IP and backend port so Expo Go on a physical
-// Android device can reach the FastAPI server.
-export const API_BASE = "http://192.168.18.59:8000";  // adjust as needed
+// - Physical device: your PC's local IP (ipconfig / ifconfig)
+export const API_BASE = API_BASE_URL || "http://localhost:8000";
 
 /**
  * fetchWithTimeout — wraps fetch with a 10-second abort timeout.
