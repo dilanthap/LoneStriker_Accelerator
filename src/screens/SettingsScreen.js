@@ -11,6 +11,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { COLORS } from "../theme/colors";
 import { supabase } from "../lib/supabase";
+import { deleteAccount } from "../lib/api";
 
 // skill attribute storage context
 import { useSkills } from "../context/SkillContext";
@@ -114,6 +115,51 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      "Delete Account",
+      "This will permanently delete your account and all training data. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete Account",
+          style: "destructive",
+          onPress: () => {
+            // Second confirmation
+            Alert.alert(
+              "Are you absolutely sure?",
+              "All your sessions, progress, and profile data will be gone forever.",
+              [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Yes, Delete Everything",
+                  style: "destructive",
+                  onPress: async () => {
+                    try {
+                      const { data: userData } = await supabase.auth.getUser();
+                      const uid = userData?.user?.id;
+                      if (uid) await deleteAccount(uid);
+                      // Clear all local data
+                      await AsyncStorage.multiRemove([
+                        "user_skills",
+                        "user_preferences",
+                        "user_profile",
+                        "last_training_plan",
+                      ]);
+                      await supabase.auth.signOut();
+                    } catch (e) {
+                      Alert.alert("Error", "Failed to delete account. Please try again.");
+                    }
+                  },
+                },
+              ]
+            );
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <ScrollView style={styles.container}>
       <Text style={styles.title}>Player Settings</Text>
@@ -173,69 +219,71 @@ export default function SettingsScreen() {
 
       {/* TRAINING PREFERENCES */}
       <Text style={styles.sectionTitle}>Training Preferences</Text>
-      <View style={styles.prefInfoCard}>
+      <View style={styles.prefCard}>
         <Text style={styles.prefInfoText}>
           Training Frequency sets how many sessions are generated in your weekly plan.
         </Text>
-      </View>
-
-      <View style={styles.counterRow}>
-        <Text style={styles.label}>Sessions / Week</Text>
-        <View style={styles.counterControls}>
-          <TouchableOpacity
-            style={styles.counterBtn}
-            onPress={() => setTrainingFrequency(Math.max(1, trainingFrequency - 1))}
-          >
-            <Text style={styles.counterText}>–</Text>
-          </TouchableOpacity>
-          <Text style={styles.counterValue}>{trainingFrequency}</Text>
-          <TouchableOpacity
-            style={styles.counterBtn}
-            onPress={() => setTrainingFrequency(Math.min(5, trainingFrequency + 1))}
-          >
-            <Text style={styles.counterText}>+</Text>
-          </TouchableOpacity>
+        <View style={styles.prefDivider} />
+        <View style={styles.counterRow}>
+          <Text style={styles.label}>Sessions / Week</Text>
+          <View style={styles.counterControls}>
+            <TouchableOpacity
+              style={styles.counterBtn}
+              onPress={() => setTrainingFrequency(Math.max(1, trainingFrequency - 1))}
+            >
+              <Text style={styles.counterText}>–</Text>
+            </TouchableOpacity>
+            <Text style={styles.counterValue}>{trainingFrequency}</Text>
+            <TouchableOpacity
+              style={styles.counterBtn}
+              onPress={() => setTrainingFrequency(Math.min(5, trainingFrequency + 1))}
+            >
+              <Text style={styles.counterText}>+</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
       {/* SKILL ATTRIBUTES */}
       <Text style={styles.sectionTitle}>Skill Attributes</Text>
 
-      <NumberCounter
-        label="Shooting"
-        value={skills.shooting}
-        onChange={(v) => handleSkillChange("shooting", v)}
-      />
-      <NumberCounter
-        label="Passing"
-        value={skills.passing}
-        onChange={(v) => handleSkillChange("passing", v)}
-      />
-      <NumberCounter
-        label="Dribbling"
-        value={skills.dribbling}
-        onChange={(v) => handleSkillChange("dribbling", v)}
-      />
-      <NumberCounter
-        label="Pace"
-        value={skills.pace}
-        onChange={(v) => handleSkillChange("pace", v)}
-      />
-      <NumberCounter
-        label="Stamina"
-        value={skills.stamina}
-        onChange={(v) => handleSkillChange("stamina", v)}
-      />
-      <NumberCounter
-        label="Ball Control"
-        value={skills.ball_control}
-        onChange={(v) => handleSkillChange("ball_control", v)}
-      />
-      <NumberCounter
-        label="Weak Foot"
-        value={skills.weak_foot_ability}
-        onChange={(v) => handleSkillChange("weak_foot_ability", v)}
-      />
+      <View style={styles.skillAttributesCard}>
+        <NumberCounter
+          label="Shooting"
+          value={skills.shooting}
+          onChange={(v) => handleSkillChange("shooting", v)}
+        />
+        <NumberCounter
+          label="Passing"
+          value={skills.passing}
+          onChange={(v) => handleSkillChange("passing", v)}
+        />
+        <NumberCounter
+          label="Dribbling"
+          value={skills.dribbling}
+          onChange={(v) => handleSkillChange("dribbling", v)}
+        />
+        <NumberCounter
+          label="Pace"
+          value={skills.pace}
+          onChange={(v) => handleSkillChange("pace", v)}
+        />
+        <NumberCounter
+          label="Stamina"
+          value={skills.stamina}
+          onChange={(v) => handleSkillChange("stamina", v)}
+        />
+        <NumberCounter
+          label="Ball Control"
+          value={skills.ball_control}
+          onChange={(v) => handleSkillChange("ball_control", v)}
+        />
+        <NumberCounter
+          label="Weak Foot"
+          value={skills.weak_foot_ability}
+          onChange={(v) => handleSkillChange("weak_foot_ability", v)}
+        />
+      </View>
 
       <TouchableOpacity style={styles.saveButton} onPress={handleSaveProfile}>
         <Text style={styles.saveText}>Save Profile</Text>
@@ -245,6 +293,17 @@ export default function SettingsScreen() {
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
         <Text style={styles.logoutText}>Logout</Text>
       </TouchableOpacity>
+
+      {/* DANGER ZONE */}
+      <View style={styles.dangerZone}>
+        <Text style={styles.dangerTitle}>Danger Zone</Text>
+        <Text style={styles.dangerSubtext}>
+          Permanently delete your account and all training history. This action cannot be undone.
+        </Text>
+        <TouchableOpacity style={styles.deleteAccountBtn} onPress={handleDeleteAccount}>
+          <Text style={styles.deleteAccountText}>Delete Account</Text>
+        </TouchableOpacity>
+      </View>
     </ScrollView>
   );
 }
@@ -283,25 +342,27 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   title: {
-    fontSize: 26,
+    fontSize: 24,
     color: COLORS.text,
-    textAlign: "center",
-    marginBottom: 10,
+    fontWeight: "bold",
+    marginBottom: 4,
   },
   info: {
-    textAlign: "center",
-    color: COLORS.textSecondary,
-    marginBottom: 20,
+    color: COLORS.muted,
+    fontSize: 13,
+    marginBottom: 16,
   },
   sectionTitle: {
     fontSize: 18,
+    fontWeight: "600",
     color: COLORS.text,
-    marginTop: 25,
-    marginBottom: 10,
+    marginTop: 24,
+    marginBottom: 12,
   },
   label: {
-    color: COLORS.textSecondary,
-    marginBottom: 6,
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: "500",
   },
 
   /* counters used for skill attribute inputs */
@@ -309,17 +370,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 15,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#2A2A2A",
   },
   counterControls: {
     flexDirection: "row",
     alignItems: "center",
   },
   counterBtn: {
-    backgroundColor: COLORS.card,
+    backgroundColor: COLORS.background,
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   counterText: {
     fontSize: 20,
@@ -329,87 +394,140 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
     fontSize: 18,
     color: COLORS.text,
+    fontWeight: "600",
   },
 
   skillOverviewCard: {
     backgroundColor: COLORS.card,
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 16,
-    marginBottom: 10,
+    marginBottom: 4,
   },
   skillOverviewRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 10,
   },
   skillOverviewLabel: {
-    width: 75,
+    width: 85,
     fontSize: 13,
     color: COLORS.text,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   skillOverviewTrack: {
     flex: 1,
-    height: 8,
-    backgroundColor: "#e0e0e0",
+    height: 7,
+    backgroundColor: "#2A2A2A",
     borderRadius: 4,
     overflow: "hidden",
-    marginHorizontal: 10,
+    marginHorizontal: 8,
   },
   skillOverviewFill: {
     height: "100%",
     borderRadius: 4,
   },
   skillOverviewValue: {
-    width: 35,
+    width: 38,
     fontSize: 12,
     color: COLORS.muted,
     textAlign: "right",
     fontWeight: "600",
   },
 
-  prefInfoCard: {
+  prefCard: {
     backgroundColor: COLORS.card,
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 12,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 4,
   },
   prefInfoText: {
     color: COLORS.muted,
     fontSize: 13,
     lineHeight: 20,
   },
+  prefDivider: {
+    height: 1,
+    backgroundColor: "#2A2A2A",
+    marginVertical: 12,
+  },
+
+  skillAttributesCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 6,
+    marginBottom: 4,
+  },
 
   saveButton: {
     backgroundColor: COLORS.primary,
     padding: 14,
-    borderRadius: 8,
-    marginTop: 20,
+    borderRadius: 12,
+    marginTop: 24,
   },
   saveText: {
     color: "#fff",
     textAlign: "center",
     fontWeight: "600",
+    fontSize: 16,
   },
   logoutButton: {
     backgroundColor: "#EF4444",
     padding: 14,
-    borderRadius: 8,
-    marginTop: 30,
+    borderRadius: 12,
+    marginTop: 14,
   },
   logoutText: {
     color: "#fff",
     textAlign: "center",
     fontWeight: "600",
+    fontSize: 16,
+  },
+  dangerZone: {
+    borderWidth: 1,
+    borderColor: "#7F1D1D",
+    borderRadius: 14,
+    padding: 16,
+    marginTop: 28,
+    marginBottom: 40,
+    backgroundColor: "#1A0A0A",
+  },
+  dangerTitle: {
+    color: "#EF4444",
+    fontSize: 14,
+    fontWeight: "700",
+    marginBottom: 6,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  dangerSubtext: {
+    color: COLORS.muted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 14,
+  },
+  deleteAccountBtn: {
+    borderWidth: 1,
+    borderColor: "#EF4444",
+    borderRadius: 10,
+    padding: 12,
+    alignItems: "center",
+  },
+  deleteAccountText: {
+    color: "#EF4444",
+    fontWeight: "700",
+    fontSize: 14,
   },
   textInput: {
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 8,
+    borderRadius: 12,
     padding: 12,
     color: COLORS.text,
-    marginBottom: 15,
+    marginBottom: 12,
+    fontSize: 15,
   },
 });
 

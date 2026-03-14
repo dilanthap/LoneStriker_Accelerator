@@ -10,7 +10,7 @@ if BASE_DIR not in sys.path:
 from dotenv import load_dotenv
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import joblib
 import pandas as pd
@@ -193,6 +193,44 @@ def get_history(user_id: str = "anonymous"):
             return result.data
         except Exception as e:
             print(f"[WARNING] Failed to fetch from Supabase: {e}")
-            # Fall back to in-memory
             return TRAINING_LOGS.get(user_id, [])
     return TRAINING_LOGS.get(user_id, [])
+
+
+@app.delete("/history/{session_id}")
+def delete_session(session_id: str, user_id: str = "anonymous"):
+    """Delete a single training session. Verifies user_id ownership before deleting."""
+    if supabase_client:
+        try:
+            supabase_client.table("training_sessions") \
+                .delete() \
+                .eq("id", session_id) \
+                .eq("user_id", user_id) \
+                .execute()
+            return {"status": "deleted"}
+        except Exception as e:
+            print(f"[WARNING] Failed to delete session: {e}")
+            raise HTTPException(status_code=500, detail="Failed to delete session")
+    # In-memory fallback: sessions have no stable ID so nothing to do
+    return {"status": "deleted"}
+
+
+@app.delete("/user/{user_id}")
+def delete_user(user_id: str):
+    """Delete all training data for a user and remove their auth account."""
+    if supabase_client:
+        try:
+            # Delete all training sessions first
+            supabase_client.table("training_sessions") \
+                .delete() \
+                .eq("user_id", user_id) \
+                .execute()
+            # Delete the auth user (requires service role key)
+            supabase_client.auth.admin.delete_user(user_id)
+            return {"status": "deleted"}
+        except Exception as e:
+            print(f"[WARNING] Failed to delete user {user_id}: {e}")
+            raise HTTPException(status_code=500, detail=str(e))
+    # In-memory fallback
+    TRAINING_LOGS.pop(user_id, None)
+    return {"status": "deleted"}

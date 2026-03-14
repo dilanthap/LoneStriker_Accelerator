@@ -7,9 +7,10 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  Alert,
 } from "react-native";
 import { COLORS } from "../theme/colors";
-import { fetchHistory } from "../lib/api";
+import { fetchHistory, deleteSession } from "../lib/api";
 import { supabase } from "../lib/supabase";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSkills } from "../context/SkillContext";
@@ -49,6 +50,7 @@ const INITIAL_VISIBLE = 3;
 
 export default function HistoryScreen() {
   const { skills } = useSkills();
+  const [userId, setUserId] = useState(null);
   const [selectedSkill, setSelectedSkill] = useState("shooting");
   const [timeRange, setTimeRange] = useState("Week");
   const [history, setHistory] = useState([]);
@@ -71,8 +73,9 @@ export default function HistoryScreen() {
   const fetchHistoryData = async () => {
     try {
       const { data: userData } = await supabase.auth.getUser();
-      const userId = userData?.user?.id;
-      const data = await fetchHistory(userId);
+      const uid = userData?.user?.id;
+      if (uid) setUserId(uid);
+      const data = await fetchHistory(uid);
       setHistory(data);
     } catch (err) {
       console.log("Failed to fetch history", err);
@@ -127,6 +130,34 @@ export default function HistoryScreen() {
   const hasMore = filteredHistory.length > visibleCount;
 
   /* ── interaction handlers ──────────────────────────────────────── */
+
+  const handleDeleteSession = (sessionId, index) => {
+    Alert.alert(
+      "Delete Session",
+      "Are you sure you want to delete this training session? This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deleteSession(sessionId, userId);
+              // Remove from local state immediately
+              setHistory((prev) => prev.filter((_, i) => i !== index));
+              setExpandedSessions((prev) => {
+                const next = new Set(prev);
+                next.delete(index);
+                return next;
+              });
+            } catch (e) {
+              Alert.alert("Error", "Failed to delete session. Please try again.");
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const toggleExpand = (index) => {
     setExpandedSessions((prev) => {
@@ -387,6 +418,16 @@ export default function HistoryScreen() {
                       <Text style={styles.noDetailText}>
                         No drill data recorded.
                       </Text>
+                    )}
+                    {session.id && (
+                      <TouchableOpacity
+                        style={styles.deleteSessionBtn}
+                        onPress={() => handleDeleteSession(session.id, index)}
+                      >
+                        <Text style={styles.deleteSessionText}>
+                          Delete Session
+                        </Text>
+                      </TouchableOpacity>
                     )}
                   </View>
                 )}
@@ -696,6 +737,19 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     fontSize: 13,
     fontStyle: "italic",
+  },
+  deleteSessionBtn: {
+    marginTop: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#EF4444",
+    alignItems: "center",
+  },
+  deleteSessionText: {
+    color: "#EF4444",
+    fontSize: 13,
+    fontWeight: "600",
   },
 
   /* Show more / less */

@@ -398,12 +398,14 @@ return (
       {/* Skill Status */}
       <Text style={styles.sectionTitle}>Skill Status</Text>
 
-      {Object.entries(skills).map(([skill, val]) => (
-        <View key={skill} style={styles.skillRow}>
-          <Text style={styles.skillText}>{skillLabel(skill)}</Text>
-          <Text style={styles.skillValue}>{statusText(val)}</Text>
-        </View>
-      ))}
+      <View style={styles.skillStatusCard}>
+        {Object.entries(skills).map(([skill, val]) => (
+          <View key={skill} style={styles.skillRow}>
+            <Text style={styles.skillText}>{skillLabel(skill)}</Text>
+            <Text style={styles.skillValue}>{statusText(val)}</Text>
+          </View>
+        ))}
+      </View>
 
       {/* Model Confidence — only show after plan is generated */}
       {plan && plan.confidence_scores && (
@@ -457,21 +459,22 @@ const styles = StyleSheet.create({
   },
 
   headerTitle: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: COLORS.text
+    fontSize: 24,
+    fontWeight: "bold",
+    color: COLORS.text,
+    marginBottom: 4,
   },
   subHeader: {
     fontSize: 14,
     color: COLORS.muted,
-    marginBottom: 20
+    marginBottom: 16,
   },
 
   focusCard: {
     backgroundColor: COLORS.primary,
     borderRadius: 16,
     padding: 20,
-    marginBottom: 25
+    marginBottom: 20,
   },
   focusLabel: {
     fontSize: 12,
@@ -503,16 +506,17 @@ const styles = StyleSheet.create({
 
   sectionTitle: {
     fontSize: 18,
-    fontWeight: "700",
+    fontWeight: "600",
     color: COLORS.text,
-    marginBottom: 10
+    marginTop: 24,
+    marginBottom: 12,
   },
 
   drillCard: {
     backgroundColor: COLORS.card,
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 16,
-    marginBottom: 10
+    marginBottom: 10,
   },
   drillTitle: {
     fontSize: 16,
@@ -527,7 +531,7 @@ const styles = StyleSheet.create({
 
   quoteCard: {
     backgroundColor: COLORS.card,
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 20,
     marginBottom: 10,
     alignItems: "center"
@@ -570,10 +574,18 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
 
+  skillStatusCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 4,
+  },
   skillRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: 8
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "#2A2A2A",
   },
   skillText: {
     fontSize: 15,
@@ -587,9 +599,9 @@ const styles = StyleSheet.create({
 
   confidenceCard: {
     backgroundColor: COLORS.card,
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 16,
-    marginBottom: 15,
+    marginBottom: 4,
   },
   confidenceSubtext: {
     fontSize: 12,
@@ -610,11 +622,11 @@ const styles = StyleSheet.create({
   },
   confidenceBarTrack: {
     flex: 1,
-    height: 8,
-    backgroundColor: "#e0e0e0",
+    height: 7,
+    backgroundColor: "#2A2A2A",
     borderRadius: 4,
     overflow: "hidden",
-    marginHorizontal: 10,
+    marginHorizontal: 8,
   },
   confidenceBarFill: {
     height: "100%",
@@ -632,18 +644,21 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.card,
     borderRadius: 12,
     padding: 14,
-    marginTop: 15,
-    marginBottom: 20
+    marginTop: 14,
+    marginBottom: 20,
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.primary,
   },
   aiText: {
     fontSize: 14,
-    color: COLORS.muted
+    color: COLORS.muted,
+    lineHeight: 20,
   },
 
   buttonRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 25
+    marginBottom: 20,
   },
   generateButtonInline: {
     flex: 1,
@@ -660,14 +675,16 @@ const styles = StyleSheet.create({
   },
   startButtonInline: {
     flex: 1,
-    backgroundColor: "#1E1E1E",
+    backgroundColor: COLORS.card,
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",
-    marginLeft: 8
+    marginLeft: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   startButtonDisabled: {
-    backgroundColor: COLORS.muted,
+    opacity: 0.4,
   },
   startButtonText: {
     color: "#FFFFFF",
