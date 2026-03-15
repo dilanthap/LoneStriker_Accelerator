@@ -4,7 +4,7 @@ import { API_BASE_URL } from "@env";
 // - Android emulator: 10.0.2.2
 // - iOS simulator: localhost
 // - Physical device: your PC's local IP (ipconfig / ifconfig)
-export const API_BASE = API_BASE_URL || "http://192.168.247.137:8000";
+export const API_BASE = API_BASE_URL || "localhost:8000";
 
 /**
  * fetchWithTimeout — wraps fetch with a 10-second abort timeout.
