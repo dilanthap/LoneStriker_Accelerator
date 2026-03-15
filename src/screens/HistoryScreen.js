@@ -76,7 +76,7 @@ export default function HistoryScreen() {
       const uid = userData?.user?.id;
       if (uid) setUserId(uid);
       const data = await fetchHistory(uid);
-      setHistory(data);
+      setHistory(Array.isArray(data) ? data : []);
     } catch (err) {
       console.log("Failed to fetch history", err);
     } finally {
