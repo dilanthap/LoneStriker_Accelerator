@@ -62,16 +62,14 @@ export const SkillProvider = ({ children }) => {
           }
         }
       } catch (e) {
-        console.log("[SkillContext] failed to load skills", e);
+        // failed to load skills from storage
       }
     })();
   }, []);
 
   // persist whenever skills change
   useEffect(() => {
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(skills)).catch((e) => {
-      console.log("[SkillContext] failed to save skills", e);
-    });
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(skills)).catch(() => {});
   }, [skills]);
 
   const setSkill = (key, value) => {

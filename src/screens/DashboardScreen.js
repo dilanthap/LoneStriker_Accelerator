@@ -131,9 +131,13 @@ export default function DashboardScreen({ navigation }) {
           if (parsed._planSkills) {
             setPlanSkills(parsed._planSkills);
           }
+          // Restore completed sessions so the green outline persists across reloads.
+          if (Array.isArray(parsed._completedSessions)) {
+            setCompletedSessions(new Set(parsed._completedSessions));
+          }
         }
       } catch (e) {
-        console.log("Failed to load saved plan", e);
+        // failed to load saved plan from storage
       }
     })();
   }, []);
@@ -148,7 +152,7 @@ export default function DashboardScreen({ navigation }) {
           const data = await fetchHistory(userId);
           setSessionCount(Array.isArray(data) ? data.length : 0);
         } catch (err) {
-          console.log("Failed to fetch session count", err);
+          // failed to fetch session count
         }
       };
       fetchSessionCount();
@@ -201,11 +205,13 @@ export default function DashboardScreen({ navigation }) {
     if (!plan) return;
     // Persist the plan with a _planSkills snapshot so we can detect drift
     // after the app is restarted (planSkills state would otherwise be null).
-    const toSave = planSkills ? { ...plan, _planSkills: planSkills } : plan;
-    AsyncStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(toSave)).catch((e) =>
-      console.log("Failed to save plan", e)
-    );
-  }, [plan, planSkills]);
+    // Also persist completedSessions so the green outline survives reloads.
+    const toSave = {
+      ...(planSkills ? { ...plan, _planSkills: planSkills } : plan),
+      _completedSessions: [...completedSessions],
+    };
+    AsyncStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(toSave)).catch(() => {});
+  }, [plan, planSkills, completedSessions]);
 
   const handleGenerate = async () => {
     setLoading(true);

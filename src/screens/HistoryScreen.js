@@ -78,7 +78,7 @@ export default function HistoryScreen() {
       const data = await fetchHistory(uid);
       setHistory(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.log("Failed to fetch history", err);
+      // failed to fetch history
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -125,7 +125,8 @@ export default function HistoryScreen() {
 
   const filteredHistory = filterByTimeRange(history);
   const progressData = computeProgress(filteredHistory);
-  const last5Sessions = filteredHistory.slice(0, 5).reverse();
+  const maxChartBars = timeRange === "Week" ? 5 : timeRange === "Month" ? 10 : 15;
+  const chartSessions = filteredHistory.slice(0, maxChartBars).reverse();
   const visibleSessions = filteredHistory.slice(0, visibleCount);
   const hasMore = filteredHistory.length > visibleCount;
 
@@ -251,7 +252,7 @@ export default function HistoryScreen() {
       </View>
 
       {/* ── Trend Chart ─────────────────────────────────────────── */}
-      {last5Sessions.length > 0 && (
+      {chartSessions.length > 0 && (
         <View style={styles.graphCard}>
           <Text style={styles.cardTitle}>
             {SKILL_DISPLAY[selectedSkill]} Trend
@@ -263,7 +264,7 @@ export default function HistoryScreen() {
               <Text style={styles.yAxisLabel}>1</Text>
             </View>
             <View style={styles.barsContainer}>
-              {last5Sessions.map((session, index) => {
+              {chartSessions.map((session, index) => {
                 const skillValue = session.user_skills[selectedSkill] || 0;
                 const barHeight = (skillValue / 10) * 120;
                 return (

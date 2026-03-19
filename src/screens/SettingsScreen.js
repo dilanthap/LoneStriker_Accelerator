@@ -69,7 +69,7 @@ export default function SettingsScreen() {
           if (prefs.trainingFrequency) setTrainingFrequency(prefs.trainingFrequency);
         }
       } catch (err) {
-        console.log("Failed to load profile", err);
+        // failed to load profile from storage
       }
     };
     loadProfile();
@@ -102,7 +102,6 @@ export default function SettingsScreen() {
       );
       Alert.alert("Saved", "Player profile updated successfully.");
     } catch (err) {
-      console.log("Failed to save profile", err);
       Alert.alert("Error", "Failed to save profile. Please try again.");
     }
   };
