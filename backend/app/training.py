@@ -16,7 +16,7 @@ except Exception as e:
     print(f"[WARNING] Supabase client initialization failed: {e}")
     supabase_client = None
 
-# in-memory store used for demo and as fallback; would normally back to a real database
+# in-memory fallback store used when Supabase is unavailable
 TRAINING_LOGS: Dict[str, List[Dict]] = {}
 
 
@@ -112,12 +112,8 @@ def update_attributes(
     for skill, ratios in ratios_by_skill.items():
         avg_ratio = sum(ratios) / len(ratios)
 
-        # Use a flat weight of 0.15 per session regardless of how many drills
-        # were logged for this skill. The previous formula (0.2 / len(ratios))
-        # accidentally penalised the weakness skill for having more drills —
-        # 2 weakness drills gave weight=0.1, while 1 non-weakness drill gave
-        # weight=0.2. A flat weight ensures the skill you train most does not
-        # advance slower than skills you train less.
+        # Flat weight of 0.15 per session ensures skills trained more frequently
+        # do not advance slower than those trained less.
         # Max gain per session is capped at 0.3 to prevent unrealistically large
         # jumps from a single outstanding session.
         FLAT_WEIGHT = 0.15

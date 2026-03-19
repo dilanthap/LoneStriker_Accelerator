@@ -110,7 +110,7 @@ export default function LogTrainingScreen({ navigation, route }) {
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const submittedRef = React.useRef(false);   // double-submit guard (fix 5c)
+  const submittedRef = React.useRef(false);   // double-submit guard
 
   // Map skill types to their input fields
   const getFieldsForSkill = (skill) => {
@@ -295,7 +295,6 @@ export default function LogTrainingScreen({ navigation, route }) {
         const skill = drill.skill;
         const name = drill.name || null;
 
-        // NEW — benchmark comes from the drill object
         if (result.shotsTaken && result.shotsOnTarget) {
           drill_results.push({
             skill,
@@ -321,7 +320,6 @@ export default function LogTrainingScreen({ navigation, route }) {
             });
           }
         }
-        // NEW — benchmark comes from the drill object
         if (result.passesAttempted && result.passesCompleted) {
           drill_results.push({
             skill,
