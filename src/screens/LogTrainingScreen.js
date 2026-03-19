@@ -363,7 +363,7 @@ export default function LogTrainingScreen({ navigation, route }) {
         result.timeSeconds !== null &&
         result.timeSeconds !== undefined
       ) {
-        // NEW — uses per-drill target_seconds and timed_metric
+        // uses per-drill target_seconds and timed_metric
         drill_results.push({
           skill,
           metric: "time",
@@ -428,7 +428,7 @@ export default function LogTrainingScreen({ navigation, route }) {
           label="Shots Taken"
           value={currentResult.shotsTaken}
           onChangeText={(text) => updateResult("shotsTaken", text)}
-          placeholder="Optional"
+          placeholder="e.g. 10"
         />
       )}
       {visibleFields.includes("shotsOnTarget") && (
@@ -436,7 +436,7 @@ export default function LogTrainingScreen({ navigation, route }) {
           label="Shots on Target"
           value={currentResult.shotsOnTarget}
           onChangeText={(text) => updateResult("shotsOnTarget", text)}
-          placeholder="Optional"
+          placeholder="e.g. 7"
         />
       )}
       {visibleFields.includes("shotsTaken") && (
@@ -461,7 +461,7 @@ export default function LogTrainingScreen({ navigation, route }) {
           label="Passes Attempted"
           value={currentResult.passesAttempted}
           onChangeText={(text) => updateResult("passesAttempted", text)}
-          placeholder="Optional"
+          placeholder="e.g. 10"
         />
       )}
       {visibleFields.includes("passesCompleted") && (
@@ -469,7 +469,7 @@ export default function LogTrainingScreen({ navigation, route }) {
           label="Passes Completed"
           value={currentResult.passesCompleted}
           onChangeText={(text) => updateResult("passesCompleted", text)}
-          placeholder="Optional"
+          placeholder="e.g. 8"
         />
       )}
       {visibleFields.includes("passesAttempted") && (
