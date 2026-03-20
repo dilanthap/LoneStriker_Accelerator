@@ -1,9 +1,7 @@
 import { API_BASE_URL } from "@env";
 
-// Set API_BASE_URL in .env to match your network:
-// - Android emulator: 10.0.2.2
-// - iOS simulator: localhost
-// - Physical device: your PC's local IP (ipconfig / ifconfig)
+// Set API_BASE_URL in .env to match your network
+
 export const API_BASE = API_BASE_URL || "localhost:8000";
 
 /**

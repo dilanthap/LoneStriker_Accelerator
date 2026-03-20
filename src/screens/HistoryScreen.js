@@ -104,7 +104,7 @@ export default function HistoryScreen() {
     fetchHistoryData();
   };
 
-  /* ── derived data ──────────────────────────────────────────────── */
+ 
 
   // Returns { skill: { delta, current } } comparing first vs latest session.
   const computeProgress = (historyData) => {

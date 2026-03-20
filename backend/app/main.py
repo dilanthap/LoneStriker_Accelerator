@@ -1,7 +1,7 @@
 import os
 import sys
 
-# make sure the `app` package is importable no matter where uvicorn is started
+# making sure the `app` package is importable no matter where uvicorn is started
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
@@ -24,9 +24,8 @@ from app.training import update_attributes, record_session, TRAINING_LOGS, supab
 
 app = FastAPI()
 
-# Allow React Native to connect.
+
 # CORS_ORIGINS env var can restrict origins in production;
-# defaults to "*" for development convenience.
 cors_origins = os.environ.get("CORS_ORIGINS", "*").split(",")
 app.add_middleware(
     CORSMiddleware,
@@ -42,7 +41,7 @@ app.add_middleware(
 # repository's root.
 MODEL_DIR = os.path.join(BASE_DIR, "knn_Model")
 knn_model = joblib.load(os.path.join(MODEL_DIR, "striker_knn_model.pkl"))
-# NOTE: The KNN model was trained on raw 1-10 scaled values (MinMaxScaler with feature_range=(1,10))
+#The KNN model was trained on raw 1-10 scaled values (MinMaxScaler with feature_range=(1,10))
 # so we pass user ratings directly without re-scaling. The model must be trained with weights="distance".
 
 SKILLS = ["shooting", "passing", "dribbling", "pace", "stamina"]

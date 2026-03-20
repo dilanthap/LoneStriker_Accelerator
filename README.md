@@ -70,6 +70,7 @@ G21285877_LoneStrikerAccelerator/
 │   │   └── models.py                   # Pydantic schemas (PlayerInput, DrillResult, etc.)
 │   ├── knn_Model/
 │   │   ├── knn_training.ipynb          # Model training notebook
+│   │   ├── model_comparison.ipynb      # KNN vs Decision Tree vs Random Forest comparison
 │   │   ├── striker_knn_model.pkl       # Trained KNN model (k=13)
 │   │   └── skill_scaler.pkl            # MinMaxScaler (0–100 → 1–10)
 │   ├── dataset/
@@ -230,6 +231,29 @@ pytest test_all.py -v -k "knn"
 pytest test_all.py -v -k "progression"
 pytest test_all.py -v -k "api"
 ```
+
+---
+
+## Model Comparison
+
+A notebook comparing KNN against Decision Tree and Random Forest on the same dataset and train/test split is available at `backend/knn_Model/model_comparison.ipynb`.
+
+To run it:
+
+```bash
+cd backend/knn_Model
+jupyter notebook model_comparison.ipynb
+```
+
+Results on the stratified 80/20 test split (3,248 FIFA striker records):
+
+| Model | Accuracy | Weighted F1 |
+|---|---|---|
+| KNN (k=13, distance-weighted) | 88.15% | 0.8754 |
+| Decision Tree | 90.46% | 0.9048 |
+| Random Forest (100 trees) | 94.15% | 0.9408 |
+
+KNN was selected over the higher-accuracy alternatives because its distance-weighted `predict_proba` output produces interpretable per-skill confidence scores, which are exposed directly to the user in the Dashboard. The notebook does not modify the production `striker_knn_model.pkl`.
 
 ---
 
